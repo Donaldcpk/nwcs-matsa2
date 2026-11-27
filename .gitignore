@@ -1,0 +1,15 @@
+# Question pictures stay off this public playtest.
+img/pictures/AIQ/
+img/pictures/AIQ/**
+img/pictures/初中題庫/
+img/pictures/初中題庫/**
+
+# RPG Maker MZ playtest saves and editor backups
+save/
+*.rmmzsave
+*.bak
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini

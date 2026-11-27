@@ -1,2 +1,108 @@
-# nwcs-matsa2
-MATH ARPG public playtest site. Does not replace 伍華數學練習 (nwcs-matsa).
+# MATH ARPG 公開試玩
+
+這是 MATH ARPG 的公開網頁試玩。打開網站就能玩，給國中生在地圖上打怪、解數學題。
+
+它不是伍華數學練習，也不會取代 [https://donaldcpk.github.io/nwcs-matsa/](https://donaldcpk.github.io/nwcs-matsa/)。
+
+用 RPG Maker MZ 製作。戰鬥是地圖上的即時動作，不是回合制。
+
+## 特色功能
+
+- 五張主線地圖，由易到難，最後一張是首領戰。
+- 打怪和答題都在同一張圖上：清光怪物，並在發光水晶答對 3 題，北門才會開。
+- 課題是香港中一數學：基礎計算、有向數、基礎代數（一）、百分法、基礎代數（二）。
+- 這個網站沒有題目圖片。答題石會改出文字題。
+- 塔頂首領會輪流使用火盤、冰花加冰彗星、落劍、火匕首、追擊劍加近身。
+
+## 怎麼玩
+
+1. 打開 [https://donaldcpk.github.io/nwcs-matsa2/](https://donaldcpk.github.io/nwcs-matsa2/)。
+2. 等遊戲載入。
+3. 選「新遊戲」。
+4. 你會站在草原試煉。這是地圖 1，座標 (16, 22)。開場有幾句說明，講完就能動。
+
+| 要做的事 | 怎麼做 |
+| --- | --- |
+| 移動 | `W` `A` `S` `D` 或方向鍵 |
+| 衝刺 | 空白鍵 |
+| 對話、答題、開門 | `E` 或 Enter |
+| 攻擊 | 走近怪物，按 `U` 或滑鼠左鍵。一開始已經裝備短劍 |
+| 血包 | 按 `G`。有大血包時會優先用大血包 |
+| 泉水 | 走到藍色瀑布旁按 `E`。回復一半 HP，同一口泉要 45 秒才能再用 |
+
+每一張圖的發光水晶就是答題石。走到旁邊按 `E`。答題的時候怪物會停住，你也不會被打到，題目關掉才繼續打。答錯可以再按一次，會換下一題。答對 3 題，並且這張圖上的怪物都打倒，再走到北邊的門。
+
+| 順序 | 地圖 | 課題 | 怪物 |
+| --- | --- | --- | --- |
+| 1 | 草原試煉 | 中一基礎計算 | 史萊姆 8 隻 |
+| 2 | 村外樹林 | 中一有向數 | 火蝙蝠 6、蠍子 4 |
+| 3 | 代數迴廊 | 中一基礎代數（一） | 幽靈 4、火法師 4 |
+| 4 | 百分法石洞 | 中一百分法 | 冰女王 4、魔蝠 4 |
+| 5 | 塔頂決戰 | 中一基礎代數（二） | 魔蝠 4，加上首領 |
+
+塔頂要先答對 3 題，中間的門才開。打倒首領後，光門會送你回草原。南邊的門可以回上一張圖。
+
+新遊戲一開始有 2 個血包（回復 50 HP）。大血包回復 100 HP。地圖上的寶箱可以撿。沒被打到時，HP 每秒回復 1 點。受傷後 2 秒內不回血。
+
+畫面是 1280×720。用電腦瀏覽器玩最順。
+
+## 安裝與執行
+
+平常只要開試玩網址，不用安裝。
+
+若要在自己的電腦看同一份檔案：
+
+```bash
+git clone https://github.com/Donaldcpk/nwcs-matsa2.git
+cd nwcs-matsa2
+python3 -m http.server 8080
+```
+
+然後打開 `http://localhost:8080/`。不要直接雙擊 `index.html`，遊戲會載入失敗。
+
+## 使用說明
+
+- 遊戲標題是 MATH ARPG。
+- 起始位置在 `data/System.json`：`startMapId` 是 1，`startX` 是 16，`startY` 是 22。
+- `js/plugins.js` 維持 RPG Maker MZ 官方格式：註解、`var $plugins =`、一行一個外掛、結尾 `];`、換行是 LF。
+- 發布前已檢查設定，沒有 API 金鑰或密碼。
+
+## 架構總覽
+
+瀏覽器從根目錄的 `index.html` 啟動，再載入 `js/`、`data/`、`img/`、`audio/`、`fonts/`、`effects/`。`css/` 和 `icon/` 負責畫面和圖示。來源沒有 `movies/`。
+
+- `data/Map001.json`、`Map004.json` 到 `Map007.json`：五張主線。
+- `data/Map003.json`：技能範本，不要把它改成遊玩地圖。
+- `data/Map069.json`：示範村。
+- `js/plugins/MZQuizzer.js`：出題。沒有題圖就用文字題。
+- `js/plugins/mathTextQuiz.js`：中一文字題和答案。
+
+## 沒有放上來的東西
+
+- `img/pictures/AIQ`：來源 git 裡沒有這包題圖。
+- `img/pictures/初中題庫`：本地題圖庫（約 101MB、4292 個檔），沒有放上公開站。
+- `img/system/Critical.png`、`img/system/Enemy_HP_Window.png`、`img/system/Hendrix_HUD_Designer/on_screen_slot.png`：來源 git 裡沒有。快捷欄圖在 `img/pictures/UI/`，有放上來。
+
+`開啟說明.txt` 是給編輯器用的舊備忘。公開試玩以這份 README 為準。
+
+## 測試方法
+
+打開試玩網址，選新遊戲。確認人站在草原，可以走路。走到水晶按 `E`，應出現文字題。
+
+有 Node.js 時，也可以在倉庫裡執行：
+
+```bash
+node tools/check_campaign.js
+```
+
+## 版本與變更
+
+現在公開的遊戲內容是 0.2.4，對應提交 `5eacd06`。變更紀錄見 [CHANGELOG.md](CHANGELOG.md)。版本號用 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
+
+## 授權與維護者
+
+維護者： [Donaldcpk](https://github.com/Donaldcpk)。
+
+這是試玩發布。倉庫沒有另附開源授權條款。
+
+有問題請到 [Issues](https://github.com/Donaldcpk/nwcs-matsa2/issues) 回報，寫清楚哪一張圖、按了什麼鍵、畫面上出現什麼。

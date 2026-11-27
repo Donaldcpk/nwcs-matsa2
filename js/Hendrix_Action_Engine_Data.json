@@ -1,0 +1,526 @@
+{
+    "config": {
+        "gameCapture": {
+            "enabled": true,
+            "mode": "asIs"
+        },
+        "gameMode": {
+            "mode": "topDown"
+        },
+        "editor": {
+            "language": "en"
+        },
+        "inputSupport": {
+            "keyboard": true,
+            "gamepad": true,
+            "mouse": true
+        },
+        "debugging": {
+            "hitboxKey": "9",
+            "collisionKey": "0"
+        },
+        "autoCollision": {
+            "enabled": true,
+            "rules": [
+                {
+                    "source": "enemy",
+                    "sourceName": "",
+                    "target": "player",
+                    "targetName": "",
+                    "sourceMatch": "name",
+                    "targetMatch": "name",
+                    "action": "damage",
+                    "commonEventId": "1",
+                    "cooldown": 0
+                }
+            ]
+        },
+        "keyControls": {
+            "enabled": true,
+            "rules": [
+                {
+                    "key": "r",
+                    "mode": "triggered",
+                    "steps": [
+                        {
+                            "type": "reloadGun",
+                            "value": ""
+                        }
+                    ],
+                    "kcVersion": 2,
+                    "name": "Gun Reload",
+                    "collapsed": false,
+                    "duringCutscene": false
+                }
+            ],
+            "linkedCollapsed": {}
+        },
+        "attackCombos": {
+            "enabled": true,
+            "queuePercent": 25,
+            "combos": [
+                {
+                    "id": "combo_mw5661fkeges",
+                    "name": "Combo 1",
+                    "hits": [
+                        {
+                            "commonEventId": "1",
+                            "window": 20
+                        }
+                    ],
+                    "cancelCommonEventId": "0"
+                }
+            ]
+        },
+        "indicators": {
+            "enabled": true,
+            "indicators": [
+                {
+                    "id": "indicator_mux5kjekpvy3",
+                    "name": "Enemy Indicator",
+                    "pointerColor": "#FF0000",
+                    "image": "",
+                    "notetags": "enemy",
+                    "nearestOnly": false,
+                    "hideOnScreen": true,
+                    "range": 15,
+                    "backgroundOpacity": 255,
+                    "emoji": "👿",
+                    "backgroundColor": "#FFFFFF"
+                }
+            ]
+        },
+        "hitReaction": {
+            "enabled": true,
+            "rules": []
+        },
+        "projectileTraits": {
+            "presets": [
+                {
+                    "name": "Bouncy",
+                    "ricochet": {
+                        "enabled": true,
+                        "mode": "chain",
+                        "bounces": 7,
+                        "tag": "enemy",
+                        "range": 7,
+                        "maxTiles": 10,
+                        "bounceEvents": false,
+                        "rotate": false,
+                        "start": {
+                            "action": "switch",
+                            "comment": "<bouncing>",
+                            "commonEventId": 0
+                        },
+                        "end": {
+                            "action": "switch",
+                            "comment": "<death>",
+                            "commonEventId": 0
+                        }
+                    }
+                }
+            ],
+            "selected": 0
+        },
+        "projectiles": {
+            "movement": "missile",
+            "target": "notetag",
+            "targetValue": "<Point Left>",
+            "straightTarget": "detected",
+            "coordX": 0,
+            "coordY": 0,
+            "offsetX": 0,
+            "offsetY": 0,
+            "tiles": 3,
+            "regionId": 1,
+            "commentText": "",
+            "straightRotate": false,
+            "straightAvoid": false,
+            "previewSpeed": 6,
+            "gamepadRange": 6,
+            "circleTarget": "detected",
+            "laps": 7,
+            "clockwise": "random",
+            "circleRotate": true,
+            "missileHoming": false,
+            "missileRotate": true,
+            "missileRange": 8,
+            "rotateTarget": "eventLocked",
+            "rotateFrames": 0,
+            "rotateTrack": false,
+            "rotateAngle": 90,
+            "rotateRange": 0,
+            "shareTarget": "detected",
+            "turnTarget": "ally",
+            "turnRange": 0,
+            "turnForce": false,
+            "teleportTarget": "ally",
+            "teleportMin": 0,
+            "teleportMax": 0,
+            "teleportTiles": 3,
+            "teleportBlock": "",
+            "teleportRange": 0,
+            "pathTarget": "player",
+            "pathPerfect": true,
+            "jumpTarget": "player",
+            "jumpTiles": 3,
+            "jumpLimit": 0,
+            "hopTarget": "around",
+            "hopTiles": 3,
+            "hopOnEvents": false,
+            "dashTarget": "self",
+            "dashSteps": 10,
+            "speedTarget": "self",
+            "speedValue": 5,
+            "boomerangTarget": "forward",
+            "boomerangOut": 5,
+            "boomerangBack": "spawner",
+            "boomerangSpin": true,
+            "boomerangPath": false,
+            "boomerangRange": 0,
+            "boomerangCurve": "right",
+            "spiralTarget": "player",
+            "spiralLaps": 3.5,
+            "spiralGrowth": 1.8,
+            "spiralClockwise": "random",
+            "spiralRotate": true,
+            "spiralInward": false,
+            "waveTarget": "forward",
+            "waveDistance": 12,
+            "waveWidth": 1,
+            "waveLength": 6,
+            "waveRotate": true,
+            "waveHoming": true,
+            "zigzagTarget": "forward",
+            "zigzagDistance": 0,
+            "zigzagWidth": 1,
+            "zigzagEvery": 2,
+            "zigzagRotate": true,
+            "zigzagHoming": true,
+            "strafeTarget": "detected",
+            "strafeArc": 180,
+            "strafeDirection": "clockwise",
+            "strafeDistance": 2.5,
+            "keepTarget": "player",
+            "keepNear": 3,
+            "keepFar": 5,
+            "followTarget": "player",
+            "followDistance": 2,
+            "fleeTarget": "detected",
+            "fleeDistance": 2,
+            "fleeFace": true,
+            "category": "movements",
+            "straightInitial": false,
+            "straightSpot": true,
+            "dodgeTarget": "eventLocked",
+            "dodgeFace": true,
+            "dodgeAvoid": true,
+            "dodgeSpeed": 6,
+            "dodgeRange": 0,
+            "dodgeDistance": 5.3,
+            "detectedSpot": true,
+            "targetTiles": 1,
+            "lockedSpot": true,
+            "notetagSpot": true,
+            "detectedOffsetX": 0,
+            "detectedOffsetY": 0,
+            "notetagOffsetX": 0,
+            "allySpot": true
+        },
+        "detection": {
+            "check": "player",
+            "source": "this",
+            "sourceText": "",
+            "range": 12,
+            "eyes": 65,
+            "blockRegion": 3,
+            "useChance": true,
+            "chance": 50,
+            "tag": "enemy",
+            "regionId": 1,
+            "volume": 50,
+            "soundRange": 6
+        },
+        "gunSystem": {
+            "autoReload": true,
+            "outOfAmmoType": "sfx",
+            "outOfAmmoCommonEventId": 0,
+            "reloadType": "commonEvent",
+            "reloadCommonEventId": 10,
+            "reloadAnimationId": 0,
+            "reloadAnimationName": "",
+            "guns": [
+                {
+                    "weaponId": 3,
+                    "capacity": "6",
+                    "ammoItemId": 2,
+                    "startingAmmo": "6",
+                    "ammoCost": "1",
+                    "shootType": "spawn",
+                    "shootEventName": "Bullet",
+                    "shootCommonEventId": 0,
+                    "fireDelay": "1"
+                }
+            ],
+            "outOfAmmoSe": {
+                "name": "Key",
+                "volume": 30,
+                "pitch": 100,
+                "pan": 0
+            },
+            "ammoText": {
+                "showWhenEquipped": true,
+                "switchId": 0,
+                "text": "{ammo} | {capacity}",
+                "fontFile": "Abaddon-Bold.ttf",
+                "fontSize": 28,
+                "fontColor": "#ffffff",
+                "outlineWidth": 4,
+                "outlineColor": "#000000",
+                "x": 0.14189846924425426,
+                "y": 0.8043347897542207
+            }
+        },
+        "aimAssist": {
+            "aimEnabled": false,
+            "forceMobile": true,
+            "aimType": "nearby",
+            "aimNotetags": "enemy",
+            "aimRange": 8,
+            "lockEnabled": true,
+            "lockKey": "tab",
+            "lockDuringCutscene": false,
+            "lockSwitchId": 0,
+            "lockSwitchValue": "on",
+            "lockSwitchState": "enable",
+            "lockNotetags": "enemy",
+            "lockRange": 9,
+            "lockImage": "",
+            "lockPosition": "middle",
+            "lockAnimation": "pulse",
+            "autoSwitch": true,
+            "runFreely": false,
+            "lockPreset": "brackets"
+        },
+        "clickableEvents": {
+            "enabled": true,
+            "outlineThickness": 2,
+            "outlineColor": "#FFFFFF",
+            "outlineOpacity": 255,
+            "defaultRange": 7,
+            "autoApply": false,
+            "autoApplyNotetag": ""
+        },
+        "gameSettings": {
+            "easyConditionalBranch": true,
+            "moveViaMouse": false,
+            "eventSliding": true,
+            "ignoreDollarOffset": false,
+            "offscreenSleep": false,
+            "sleepMargin": 8
+        },
+        "menuSettings": {
+            "rightClickMenu": true,
+            "soloPlayerMenu": true,
+            "removeFormation": false
+        },
+        "passage": {
+            "blockRegionId": 15,
+            "allowRegionId": 250,
+            "blockBuildingWall": false,
+            "blockPlayer": true,
+            "blockEvents": true,
+            "passageType": "default",
+            "pass": {
+                "state": "on",
+                "switchId": 20,
+                "switchValue": "on",
+                "mode": "switch"
+            }
+        },
+        "itemPopup": {
+            "enabled": true,
+            "showQuantity": true,
+            "font": {
+                "file": "Abaddon-Bold.ttf",
+                "size": 0,
+                "outlineWidth": 5,
+                "outlineColor": "#4f4f4f"
+            },
+            "duration": 120,
+            "sound": {
+                "volume": 65,
+                "pitch": 100,
+                "weapon": "Equip1",
+                "armor": "Equip2",
+                "gold": "Coin",
+                "item": "Cursor1"
+            },
+            "visual": {
+                "alignment": "center",
+                "transparent": true,
+                "abovePlayer": true,
+                "verticalOffset": -25,
+                "positionX": "center",
+                "positionY": "0",
+                "padding": 10,
+                "animation": "moveup",
+                "colors": {
+                    "weapon": "#FFFFFF",
+                    "armor": "#FFFFFF",
+                    "gold": "#FFFFFF",
+                    "item": "#FFFFFF"
+                }
+            }
+        },
+        "player": {
+            "hitbox": {
+                "width": 0.7,
+                "height": 0.7,
+                "offsetX": 0,
+                "offsetY": 0
+            },
+            "collision": {
+                "width": 1,
+                "height": 1,
+                "offsetX": 0,
+                "offsetY": 0
+            },
+            "graphicOffset": {
+                "x": 0,
+                "y": 35
+            },
+            "runSpeed": 2
+        },
+        "itemDrop": {
+            "enabled": true,
+            "style": "icon",
+            "moveToPlayer": true,
+            "moveDelay": 50,
+            "moveRange": 8,
+            "pickupSfx": {
+                "name": "Item1",
+                "volume": 70,
+                "pitch": 100,
+                "pan": 0
+            }
+        },
+        "combat": {
+            "critMultiplier": 2,
+            "autoGameOver": true,
+            "gainExp": true,
+            "gainGold": true,
+            "autoEnemyDeath": false,
+            "deathAction": "commonEvent",
+            "deathCommonEventId": "2",
+            "lowHpEnabled": true,
+            "lowHpThreshold": 25,
+            "lowHpImage": "",
+            "lowHpAnimation": "pulse",
+            "lowHpPulseFrames": 60,
+            "missSfx": {
+                "name": "Miss",
+                "volume": 75,
+                "pitch": 100,
+                "pan": 0
+            },
+            "lowHpPreset": "vignette"
+        },
+        "damagePopup": {
+            "addValue": false,
+            "autoDisplay": true,
+            "fontFile": "Abaddon-Bold.ttf",
+            "fontSize": 35,
+            "fontColor": "#e6b400",
+            "outlineWidth": 6,
+            "outlineColor": "#900C3F",
+            "criticalColor": "#fc3223",
+            "healColor": "#4ade80",
+            "criticalBackground": "Critical",
+            "criticalBackgroundSize": 80,
+            "stickToMap": true,
+            "animation": "bounce",
+            "duration": 60
+        },
+        "eventHpBar": {
+            "enabled": true,
+            "pixelPerfect": true,
+            "width": 55,
+            "height": 6,
+            "borderImage": "Enemy_HP_Window",
+            "showRadius": 5,
+            "position": "head",
+            "showName": true,
+            "nameFontFile": "LanaPixel.ttf",
+            "nameFontSize": 20,
+            "nameFontColor": "#ffffff",
+            "nameOutlineWidth": 4,
+            "nameOutlineColor": "#000000",
+            "showWhenDamaged": true,
+            "damagedDuration": 120
+        },
+        "passiveSystem": {
+            "disableOffscreen": true,
+            "rules": [
+                {
+                    "notetag": "enemy",
+                    "commonEvents": "Enemy Collision Check, Enemy Death Check"
+                }
+            ]
+        },
+        "spawnSystem": {
+            "templateMapId": 3,
+            "spawnOnMapStart": "Setup",
+            "spawnActorEvents": true
+        },
+        "swingWeapon": {
+            "presets": [
+                {
+                    "name": "Test",
+                    "image": "Pan",
+                    "handleX": 0.875,
+                    "handleY": 0.875,
+                    "style": "fullcircle",
+                    "speed": 26,
+                    "offsetX": 0,
+                    "offsetY": -27,
+                    "zIndex": "same",
+                    "hitbox": "<dmg: weapon> <magicAttack>",
+                    "trail": true,
+                    "trailColor": "",
+                    "trailBlend": "screen",
+                    "trailOrder": "below",
+                    "headX": 0.5,
+                    "headY": 0.53125,
+                    "hitboxWidth": 1.2,
+                    "hitboxHeight": 1.1,
+                    "useWeaponIcon": true,
+                    "hitboxOffsetX": 0,
+                    "hitboxOffsetY": 0,
+                    "sizeX": 200,
+                    "sizeY": 200,
+                    "previewWeaponId": 1,
+                    "startAtCursor": true
+                }
+            ],
+            "selected": 0
+        },
+        "circleArea": {
+            "presets": [
+                {
+                    "name": "Circle",
+                    "style": "magic",
+                    "radius": 2,
+                    "color": "#ff4040",
+                    "opacity": 200,
+                    "animation": "none",
+                    "duration": 0,
+                    "follow": true,
+                    "image": ""
+                }
+            ],
+            "selected": 0,
+            "previewTarget": "mouse"
+        }
+    }
+}

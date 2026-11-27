@@ -1,0 +1,22 @@
+【公開試玩請看 README.md】這個網站沒有放入 AIQ 題圖。下面是給編輯器用的舊備忘，部分內容已過時。
+
+MATH ARPG（Mac Mini）開啟與試玩　2026-11-25
+
+專案路徑：
+/Users/cdlanod/Documents/RMMZ/MATH ARPG
+
+這是 Hendrix 地圖動作戰鬥 ARPG（唔係傳統回合制 Troop 戰鬥）。
+
+1. 打開 RPG Maker MZ 1.10.0
+2. 檔案 → 開啟專案 → 選上面嗰個 MATH ARPG 資料夾
+3. 按 F12（或「遊戲 → 執行」）：從 MAP001「開始地點」開場，可行路（360 度移動）。呢張地圖暫時未放怪物。
+4. 要試 ARPG 戰鬥同樣本怪物：
+   - 喺左邊地圖列表撳「Hendrix Sample Village」（地圖 69）
+   - 保持開住呢張地圖，再按 F12 從呢張地圖試玩
+   - 唔好改系統起始地圖（要維持 MAP001）
+5. HUD／血條係按 912×513 排嘅，喺 1280×720 可能會偏位。之後可用 Hendrix HUD Designer 微調。請保留 HDLayout。
+6. Testing X6 題庫同 AIQ 題圖已放入專案，但地圖事件尚未接上出題；答題金幣稍後再做。
+
+兩部電腦用同一個私人 GitHub 倉庫同步：https://github.com/Donaldcpk/math-arpg
+開始前先 git pull，做完再 git push。唔好同時用兩部電腦開 RPG Maker MZ 改同一份檔。
+題圖 AIQ 唔入倉庫；詳見專案根目錄 README.md。
