@@ -93,6 +93,10 @@ function mapPath(id) {
         ev.pages.forEach(function(page) {
             const list = page.list;
             if (!list.some(function(c) { return c.code === 357 && c.parameters[1] === "getQuestion"; })) return;
+            for (let i = list.length - 1; i >= 0; i--) {
+                const c = list[i];
+                if (c.code === 122 && [980, 989, 990].indexOf(c.parameters[0]) >= 0) list.splice(i, 1);
+            }
             if (!list.some(function(c) { return c.code === 355 && String(c.parameters[0]).indexOf("MATH_prepareMapQuiz") >= 0; })) {
                 const at = list.findIndex(function(c) { return c.code === 357 && c.parameters[1] === "getQuestion"; });
                 list.splice(at, 0, script("MATH_prepareMapQuiz();"));

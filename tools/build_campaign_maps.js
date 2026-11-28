@@ -117,12 +117,7 @@ const NEED_Q = 3;
 
 function gateScript(quizVar) {
     return [
-        "var alive = $gameMap.events().filter(function(e){",
-        " if (!e || e._erased || !e.event) return false;",
-        " var note = e.event().note || \"\";",
-        " var tags = note.match(/<[^>]+>/g) || [];",
-        " return tags.indexOf(\"<enemy>\") >= 0;",
-        "}).length;",
+        "var alive = window.MATH_requiredEnemiesLeft ? MATH_requiredEnemiesLeft() : 0;",
         "$gameVariables.setValue(70, alive);",
         "$gameVariables.setValue(71, Math.max(0, " + NEED_Q + " - $gameVariables.value(" + quizVar + ")));",
         "$gameSwitches.setValue(70, alive === 0 && $gameVariables.value(" + quizVar + ") >= " + NEED_Q + ");"
@@ -155,7 +150,7 @@ function transferList(destMap, destX, destY) {
     ];
 }
 
-function quizList(topicCode, grade, quizVar, topicName, doorSwitch) {
+function quizList(quizVar, doorSwitch) {
     const correct = [
         cmd(122, 1, [quizVar, quizVar, 1, 0, 1]),
         cmd(101, 1, ["", 0, 0, 2, ""]),
@@ -172,12 +167,10 @@ function quizList(topicCode, grade, quizVar, topicName, doorSwitch) {
     correct.push(cmd(0, 1, []));
     return [
         cmd(101, 0, ["", 0, 0, 2, ""]),
-        cmd(401, 0, ["答題石：" + topicName]),
+        cmd(401, 0, ["這是證題石。"]),
         cmd(401, 0, ["按確定選一個答案。這張圖要答對 " + NEED_Q + " 題。"]),
-        cmd(401, 0, ["圖片題放在本機的 AIQ 資料夾。沒有圖片時，會改出文字題。"]),
-        cmd(122, 0, [980, 980, 0, 0, topicCode]),
-        cmd(122, 0, [990, 990, 0, 0, grade]),
-        cmd(122, 0, [989, 989, 0, 0, 1]),
+        cmd(401, 0, ["題目跟著你選的年級。沒有圖片時，會改出文字題。"]),
+        cmd(355, 0, ["MATH_prepareMapQuiz();"]),
         plugin(0, "MZQuizzer", "getQuestion", "出題", {}),
         cmd(111, 0, [0, 991, 0])
     ].concat(correct).concat([
@@ -340,7 +333,7 @@ function map001() {
         "這張圖的課題是中一基礎計算。",
         "怪物清光，水晶答對 3 題，北門才會開。"
     ], 0))));
-    events.push(event("答題石", 18, 20, crystalPages(quizList(1001, 1, 41, "中一 基礎計算", 0))));
+    events.push(event("答題石", 18, 20, crystalPages(quizList(41, 0))));
     events.push(event("北門", 16, 2, doorPages(gateList(4, 16, 20, 41))));
     foes([
         { template: SLIME, x: 8, y: 8 },
@@ -373,7 +366,7 @@ function map004() {
         "蝙蝠會跳過來，蠍子會追你。U 攻擊，水晶按 E。",
         "清光怪物並答對 3 題，才能往北。南邊可以回草原。"
     ], 0))));
-    events.push(event("答題石", 18, 18, crystalPages(quizList(1002, 1, 42, "中一 有向數", 0))));
+    events.push(event("答題石", 18, 18, crystalPages(quizList(42, 0))));
     events.push(event("北門", 16, 2, doorPages(gateList(5, 16, 25, 42))));
     events.push(event("回草原", 16, 23, doorPages(transferList(1, 16, 4))));
     foes([
@@ -410,7 +403,7 @@ function map005() {
         "北門要清怪並答對 3 題。南邊回樹林。",
         "西邊那道門接回 Hendrix 示範村。"
     ], 0))));
-    events.push(event("答題石", 18, 22, crystalPages(quizList(1003, 1, 43, "中一 基礎代數（一）", 0))));
+    events.push(event("答題石", 18, 22, crystalPages(quizList(43, 0))));
     events.push(event("北門", 16, 2, doorPages(gateList(6, 16, 20, 43))));
     events.push(event("回樹林", 16, 27, doorPages(transferList(4, 16, 4))));
     events.push(event("回示範村", 9, 26, doorPages(transferList(69, 23, 2))));
@@ -449,7 +442,7 @@ function map006() {
         "冰女王會射冰，魔蝠會召喚小蝙蝠，記得把它們也打掉。",
         "北門進去就是塔頂。南邊回迴廊。"
     ], 0))));
-    events.push(event("答題石", 18, 18, crystalPages(quizList(1005, 1, 44, "中一 百分法（一）", 0))));
+    events.push(event("答題石", 18, 18, crystalPages(quizList(44, 0))));
     events.push(event("北門", 16, 2, doorPages(gateList(7, 16, 22, 44))));
     events.push(event("回迴廊", 16, 23, doorPages(transferList(5, 16, 4))));
     foes([
@@ -487,7 +480,7 @@ function map007() {
         "門後是天使首領，會連放八招。",
         "用空白鍵衝刺躲開。南邊可以先回去。"
     ], 0))));
-    events.push(event("答題石", 19, 18, crystalPages(quizList(1004, 1, 45, "中一 基礎代數（二）", 43))));
+    events.push(event("答題石", 19, 18, crystalPages(quizList(45, 43))));
     events.push(event("首領之門", 16, 14, [
         page({
             image: character("!Door1", 0, 2),
@@ -600,12 +593,10 @@ function patchVillage(map) {
     });
     pushAt(event("答題石", 17, 14, crystalPages(
         textCmds([
-            "練習答題石。課題是中一基礎計算。",
+            "練習答題石。課題跟試煉坡同一章，年級跟你選的一樣。",
             "這裡答對不算進主線的 3 題。主線從草原試煉的水晶算起。"
         ], 0).concat([
-            cmd(122, 0, [980, 980, 0, 0, 1001]),
-            cmd(122, 0, [990, 990, 0, 0, 1]),
-            cmd(122, 0, [989, 989, 0, 0, 1]),
+            cmd(355, 0, ["MATH_preparePracticeQuiz(1);"]),
             plugin(0, "MZQuizzer", "getQuestion", "出題", {}),
             cmd(111, 0, [0, 991, 0]),
             cmd(101, 1, ["", 0, 0, 2, ""]),

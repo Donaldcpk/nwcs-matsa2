@@ -384,17 +384,53 @@
         $gameVariables.setValue(FEEDBACK_VAR, "");
     };
 
+    function pageHasComment(ev, tag) {
+        const page = ev.page && ev.page();
+        if (!page || !page.list) return false;
+        return page.list.some(function(command) {
+            return (command.code === 108 || command.code === 408) &&
+                String(command.parameters[0] || "").indexOf(tag) >= 0;
+        });
+    }
+
+    function storedEnemyHp(ev) {
+        const key = ev.hpStorageId || ("Map" + $gameMap.mapId() + "_Event" + ev._eventId + "_HP");
+        if ($gameVariables._data[key] != null && $gameVariables._data[key] !== "") {
+            return Number($gameVariables._data[key]);
+        }
+        const scene = SceneManager._scene;
+        const bars = scene && scene._spriteset && scene._spriteset._eventHpBars;
+        if (!bars) return null;
+        const bar = bars.filter(function(hp) { return hp._event === ev; })[0];
+        if (!bar) return null;
+        if (bar._rewardsAwarded) return 0;
+        if (typeof bar.targetHp === "number" && bar.targetHp <= 0) return 0;
+        return null;
+    }
+
+    window.MATH_requiredEnemiesLeft = function() {
+        if (!$gameMap || !$gameMap.events) return 0;
+        return $gameMap.events().filter(function(ev) {
+            if (!ev || ev._erased || typeof ev.event !== "function") return false;
+            const data = ev.event();
+            if (!data) return false;
+            const note = data.note || "";
+            if (note.indexOf("<enemy>") < 0) return false;
+            if (note.indexOf("<boss>") >= 0 || note.indexOf("<optional>") >= 0) return false;
+            if (pageHasComment(ev, "<death>")) return false;
+            const hp = storedEnemyHp(ev);
+            if (hp != null && hp <= 0) return false;
+            return true;
+        }).length;
+    };
+
     window.MATH_onMapClear = function() {
         const mapId = $gameMap.mapId();
         const state = sys();
         if (state.cleared[mapId]) return;
         const countVar = mainCountVar(mapId);
         if (!countVar || Number($gameVariables.value(countVar)) < 3) return;
-        const left = $gameMap.events().filter(function(ev) {
-            const note = ev.event() && ev.event().note || "";
-            return note.indexOf("<enemy>") >= 0 && note.indexOf("<boss>") < 0 && note.indexOf("<optional>") < 0 && !ev._erased;
-        }).length;
-        if (left > 0) return;
+        if (MATH_requiredEnemiesLeft() > 0) return;
         state.cleared[mapId] = true;
         $gameParty.gainGold(10);
         if ($gameParty.leader()) $gameParty.leader().gainExp(80);
@@ -522,6 +558,7 @@
         if ($gameSwitches && $gameSwitches.value(3)) noteCastSuccess();
         advanceSchoolTalk();
         updateBossReadout();
+        updateDoorProgress();
     };
 
     const _doBuy = Scene_Shop.prototype.doBuy;
@@ -610,6 +647,7 @@
     const _terminateMap = Scene_Map.prototype.terminate;
     Scene_Map.prototype.terminate = function() {
         detachBossReadout();
+        detachDoorProgress();
         _terminateMap.call(this);
     };
 
@@ -649,6 +687,53 @@
         _bossReadout.visible = true;
     }
 
+    let _doorProgress = null;
+    function doorProgressAlive() {
+        return !!(_doorProgress && _doorProgress.transform && !_doorProgress._destroyed);
+    }
+
+    function detachDoorProgress() {
+        if (!doorProgressAlive()) {
+            _doorProgress = null;
+            return;
+        }
+        if (_doorProgress.parent) _doorProgress.parent.removeChild(_doorProgress);
+    }
+
+    function updateDoorProgress() {
+        const scene = SceneManager._scene;
+        if (!(scene instanceof Scene_Map) || !scene._spriteset) return;
+        const countVar = mainCountVar($gameMap.mapId());
+        const show = !!countVar && $gameMap.mapId() !== 7;
+        if (!show) {
+            if (doorProgressAlive()) _doorProgress.visible = false;
+            return;
+        }
+        if (!doorProgressAlive()) {
+            _doorProgress = new Sprite(new Bitmap(520, 28));
+            _doorProgress.z = 20;
+        }
+        if (_doorProgress.parent !== scene) {
+            if (_doorProgress.parent) _doorProgress.parent.removeChild(_doorProgress);
+            scene.addChild(_doorProgress);
+        }
+        const answered = Math.min(3, Number($gameVariables.value(countVar)) || 0);
+        const left = MATH_requiredEnemiesLeft();
+        const bitmap = _doorProgress.bitmap;
+        bitmap.clear();
+        bitmap.fontSize = 20;
+        bitmap.outlineWidth = 4;
+        bitmap.outlineColor = "#000000";
+        bitmap.textColor = answered >= 3 && left === 0 ? "#b6f2b0" : "#ffffff";
+        const text = answered >= 3 && left === 0
+            ? "答對 3/3　北門已開"
+            : "答對 " + answered + "/3　還剩 " + left + " 隻";
+        bitmap.drawText(text, 0, 0, 520, 28, "center");
+        _doorProgress.x = (Graphics.boxWidth - 520) / 2;
+        _doorProgress.y = 8;
+        _doorProgress.visible = true;
+    }
+
     window.MATH_openShop = function() {
         const goods = [[0, PACK_ITEM, 1, 20]];
         if ($gameSwitches.value(47)) goods.push([1, LONG_SWORD, 1, 100]);
@@ -658,4 +743,3 @@
 
     lockSkillSlots();
 })();
-

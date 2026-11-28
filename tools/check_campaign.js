@@ -198,6 +198,120 @@ const quizzer = fs.readFileSync(path.join(root, "js/plugins/MZQuizzer.js"), "utf
 check("答題會在沒有圖片時改用文字題", quizzer.includes("mzqUseTextQuestion") && quizzer.includes("mzqAskTextQuestion"));
 check("略過缺答案的題不會撞未定義變數", quizzer.includes("var diff = Number($gameVariables.value(990)) || 0;"));
 
+const progress = fs.readFileSync(path.join(root, "js/plugins/mathProgress.js"), "utf8");
+const builder = fs.readFileSync(path.join(root, "tools/build_campaign_maps.js"), "utf8");
+check("畫面上有答題和剩怪進度", progress.includes("答對 ") && progress.includes("還剩 ") && progress.includes("updateDoorProgress"));
+check("清圖和北門用同一套活怪", progress.includes("window.MATH_requiredEnemiesLeft") && progress.includes("if (MATH_requiredEnemiesLeft() > 0) return;"));
+check("活怪不算首領、可選、死亡頁和血量歸零",
+    progress.includes('note.indexOf("<boss>")') &&
+    progress.includes('note.indexOf("<optional>")') &&
+    progress.includes('pageHasComment(ev, "<death>")') &&
+    progress.includes("hp <= 0"));
+check("產生器的北門改叫活怪", builder.includes("MATH_requiredEnemiesLeft()") && !builder.includes('tags.indexOf("<enemy>")'));
+check("產生器不再把課題寫死成中一代碼", !/\[\s*980\s*,\s*980\s*,\s*0\s*,\s*0\s*,\s*100[1-5]\s*\]/.test(builder));
+
+function quizStone(map) {
+    return map.events.find(function(ev) { return ev && ev.name === "答題石"; });
+}
+
+[1, 4, 5, 6].forEach(function(id) {
+    const quizVar = { 1: 41, 4: 42, 5: 43, 6: 44 }[id];
+    const door = maps[id].events.find(function(ev) { return ev && ev.name === "北門"; });
+    const script = door.pages[0].list[0].parameters[0];
+    check("地圖 " + id + " 北門改數活怪", script.indexOf("MATH_requiredEnemiesLeft()") >= 0 && script.indexOf("value(" + quizVar + ")") >= 0);
+    check("地圖 " + id + " 北門不再用舊的標籤計數", script.indexOf('indexOf("<enemy>")') < 0);
+    const list = quizStone(maps[id]).pages[0].list;
+    check("地圖 " + id + " 答題石跟著年級", list.some(function(c) {
+        return c.code === 355 && String(c.parameters[0]).indexOf("MATH_prepareMapQuiz") >= 0;
+    }));
+    check("地圖 " + id + " 答題石沒有寫死課題", !list.some(function(c) {
+        return c.code === 122 && (c.parameters[0] === 980 || c.parameters[0] === 989 || c.parameters[0] === 990);
+    }));
+    let branch = "none";
+    let countedRight = false;
+    let countedWrong = false;
+    list.forEach(function(c) {
+        if (c.code === 111 && c.parameters[0] === 0 && c.parameters[1] === 991) branch = "right";
+        else if (c.code === 411 && c.indent === 0) branch = "wrong";
+        else if (c.code === 412 && c.indent === 0) branch = "none";
+        if (c.code === 122 && c.parameters[0] === quizVar) {
+            if (branch === "right") countedRight = true;
+            else countedWrong = true;
+        }
+    });
+    check("地圖 " + id + " 看答案不算答對", countedRight && !countedWrong);
+});
+
+const topList = quizStone(maps[7]).pages[0].list;
+check("塔頂答題石仍開首領之門", topList.some(function(c) {
+    return c.code === 121 && c.parameters[0] === 43 && c.parameters[2] === 0;
+}));
+check("塔頂答題石跟著年級", topList.some(function(c) {
+    return c.code === 355 && String(c.parameters[0]).indexOf("MATH_prepareMapQuiz") >= 0;
+}));
+check("首領之門不要求清怪", !commands(maps[7]).some(function(row) {
+    return row.ev.name === "首領之門" && row.c.code === 355 && String(row.c.parameters[0]).indexOf("MATH_requiredEnemiesLeft") >= 0;
+}));
+
+function stub(methods) {
+    function Type() {}
+    Object.assign(Type.prototype, methods || {});
+    return Type;
+}
+const doorCtx = {
+    window: {},
+    Game_Actor: stub({ gainHp: function() {}, changeExp: function() {} }),
+    Game_Switches: stub({ setValue: function() {}, value: function() { return false; } }),
+    Game_Map: stub({ setup: function() {} }),
+    Scene_Map: stub({ update: function() {}, terminate: function() {} }),
+    Scene_Shop: stub({ doBuy: function() {} }),
+    Game_Event: stub({ setInitialHp: function() {} }),
+    EventHpBar: stub({ refresh: function() {} }),
+    Game_Interpreter: stub({ updateWaitMode: function() {} }),
+    DataManager: { setupNewGame: function() {}, makeSaveContents: function() { return {}; } },
+    Window_Base: stub({ initialize: function() {}, update: function() {}, drawText: function() {} }),
+    Rectangle: function() {},
+    Graphics: { boxHeight: 624, boxWidth: 816 }
+};
+vm.createContext(doorCtx);
+vm.runInContext(progress, doorCtx);
+const quizVars = { 79: 3, 41: 0 };
+doorCtx.$gameVariables = {
+    _data: { Map1_Event2_HP: 0, Map1_Event8_HP: 12 },
+    value: function(id) { return quizVars[id] || 0; },
+    setValue: function(id, value) { quizVars[id] = value; }
+};
+doorCtx.$gameSystem = {};
+doorCtx.$gameTemp = {};
+doorCtx.$gameMap = { mapId: function() { return 1; }, events: function() { return []; } };
+doorCtx.SceneManager = { _scene: null };
+doorCtx.window.MATH_prepareMapQuiz();
+check("中三試煉坡改出 3A01", quizVars[980] === 3001, String(quizVars[980]));
+quizVars[79] = 0;
+doorCtx.window.MATH_prepareMapQuiz();
+check("沒選年級時仍用中一", quizVars[980] === 1001, String(quizVars[980]));
+function fake(id, note, pageList) {
+    return {
+        _eventId: id,
+        _erased: false,
+        event: function() { return { note: note }; },
+        page: function() { return { list: pageList || [] }; }
+    };
+}
+const alive = fake(1, "<enemy> <hp: 30>");
+const fallen = fake(2, "<enemy> <hp: 30>");
+const corpse = fake(3, "<enemy>", [{ code: 108, parameters: ["<death>"] }]);
+const optional = fake(4, "<enemy> <optional>");
+const bossEnemy = fake(5, "<enemy> <boss>");
+const erased = fake(6, "<enemy>");
+erased._erased = true;
+const summon = fake(8, "<enemy>");
+doorCtx.$gameMap = {
+    mapId: function() { return 1; },
+    events: function() { return [null, alive, fallen, corpse, optional, bossEnemy, erased, summon]; }
+};
+check("倒下、可選和首領不擋北門", doorCtx.window.MATH_requiredEnemiesLeft() === 2, String(doorCtx.window.MATH_requiredEnemiesLeft()));
+
 if (failed) {
     console.error("failed", failed);
     process.exit(1);
