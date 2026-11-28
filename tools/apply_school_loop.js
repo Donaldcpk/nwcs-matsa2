@@ -35,12 +35,12 @@ system.variables[79] = "選定年級";
 system.variables[81] = "答題回饋";
 system.variables[82] = "答題金幣";
 system.variables[83] = "連對提示";
-system.switches[47] = "火北首已結業";
+system.switches[47] = "火匕首已結業";
 write("data/System.json", system);
 
 const skills = read("data/Skills.json");
 const renamed = {
-    2: ["火北首", "朝前方射出火匕首。想拉開距離時用。消耗 15 MP。"],
+    2: ["火匕首", "朝前方射出火匕首。想拉開距離時用。消耗 15 MP。"],
     3: ["火盤", "向前飛出再飛回來。消耗 20 MP。"],
     5: ["冰霜", "射出慢速冰花，碰到會炸開。消耗 20 MP。"],
     11: ["傳送", "朝正在走的方向瞬移。被圍住時用。消耗 15 MP。"]

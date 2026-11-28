@@ -33,7 +33,7 @@ for (const id of [1, 3, 4, 5, 6, 7, 69]) {
 function walkable(map, x, y) {
     const flags = tilesets[map.tilesetId].flags;
     if (x < 0 || y < 0 || x >= map.width || y >= map.height) return false;
-    for (let z = 0; z < 6; z++) {
+    for (let z = 0; z < 4; z++) {
         const tile = map.data[z * map.width * map.height + y * map.width + x];
         const flag = flags[tile] || 0;
         if ((flag & 0x10) !== 0) continue;
@@ -95,7 +95,8 @@ playable.forEach(function(id) {
     const map = maps[id];
     const foes = map.events.filter(function(ev) { return ev && exactEnemy(ev.note); });
     enemyTotal += foes.length;
-    check("地圖 " + id + " " + map.displayName + " 有怪物", foes.length >= 4, String(foes.length));
+    const need = id === 7 ? 1 : 4;
+    check("地圖 " + id + " " + map.displayName + " 有怪物", foes.length >= need, String(foes.length));
     const seen = new Set();
     map.events.forEach(function(ev) {
         if (!ev) return;
@@ -111,16 +112,53 @@ check("主線怪物至少 30 隻", enemyTotal >= 30, String(enemyTotal));
 
 const bossMap = maps[7];
 const boss = bossMap.events.find(function(ev) { return ev && (ev.note || "").indexOf("<boss>") >= 0; });
-check("首領存在", !!boss && exactEnemy(boss.note) && boss.note.indexOf("<hp: 900>") >= 0);
-const spawns = [];
-boss.pages.forEach(function(pg) {
-    pg.list.forEach(function(c) {
-        if (c.code === 357 && c.parameters[1] === "spawnEvent") spawns.push(c.parameters[3].eventId);
-        if (c.code === 357 && c.parameters[1] === "spawnEventHitbox") spawns.push("hitbox");
+const fight = boss && boss.pages.find(function(pg) {
+    return pg.conditions && pg.conditions.selfSwitchValid && pg.conditions.selfSwitchCh === "A";
+});
+const death = boss && boss.pages.find(function(pg) {
+    return (pg.list || []).some(function(c) {
+        return (c.code === 108 || c.code === 408) && String(c.parameters[0]).indexOf("<death>") >= 0;
     });
 });
-const uniqueMoves = new Set(spawns);
-check("首領招式至少 5 種", uniqueMoves.size >= 5, [...uniqueMoves].join(", "));
+const comments = [];
+const spawns = [];
+(fight ? fight.list : []).forEach(function(c) {
+    if (c.code === 108) comments.push(String(c.parameters[0]));
+    if (c.code === 357 && c.parameters[1] === "spawnEvent") spawns.push(c.parameters[3].eventId);
+});
+const neededMoves = [
+    "MOVE 1 - Spawn 4 fire ball",
+    "MOVE 2 - Spawn a lot of swords",
+    "MOVE 3 - Spawn a lot of swords",
+    "MOVE 4 - Spawn swords from above!",
+    "MOVE 5 - Move afar, spawn regular enemies whilst shooting fire ball",
+    "MOVE 6 - MOVE TO CENTER AND SPAWN MORE SWORDS FROM BOTH SIDE!",
+    "MOVE 7 - SUMMON 2 ICE COMET",
+    "MOVE 8 - SUMMON LOTS OF SWORDS AT 4 CORNERS"
+];
+const neededSpawns = [
+    "Boss: Sword (Chase Hero)",
+    "Boss: Sword",
+    "Boss: Fire Ball",
+    "Boss: Sword Down",
+    "Object: Chasing Hero",
+    "Enemy Ice Comet",
+    "Boss: Spawn Swords"
+];
+const templateNames = new Set(maps[3].events.filter(Boolean).map(function(ev) { return ev.name; }));
+check("首領是天使", !!boss && boss.pages[0].image.characterName === "XP/$AngelBoss");
+check("首領沒有石像頁", !boss.pages.some(function(pg) { return pg.image && pg.image.characterName === "$BigMonster1"; }));
+check("首領八招都在", neededMoves.every(function(line) { return comments.indexOf(line) >= 0; }), comments.filter(function(line) { return line.indexOf("MOVE") === 0; }).join(" | "));
+check("首領會叫出原版招式", neededSpawns.every(function(name) { return spawns.indexOf(name) >= 0; }));
+check("招式範本在地圖 3", neededSpawns.every(function(name) { return templateNames.has(name); }));
+check("倒下不回標題", !!death && !death.list.some(function(c) { return c.code === 354; }));
+check("倒下會開光門", !!death && death.list.some(function(c) { return c.code === 121 && c.parameters[0] === 41 && c.parameters[2] === 0; }));
+check("開戰會開血條開關", boss.pages[0].list.some(function(c) { return c.code === 121 && c.parameters[0] === 17 && c.parameters[2] === 0; }));
+const gate = bossMap.events.find(function(ev) { return ev && ev.name === "首領之門"; });
+const light = bossMap.events.find(function(ev) { return ev && ev.name === "光門"; });
+check("塔頂門仍看開關 43", !!gate && gate.pages.some(function(pg) { return pg.conditions.switch1Valid && pg.conditions.switch1Id === 43; }));
+check("光門仍看開關 41", !!light && light.pages.some(function(pg) { return pg.conditions.switch1Valid && pg.conditions.switch1Id === 41; }));
+check("首領存在", !!boss && exactEnemy(boss.note) && boss.note.indexOf("<hideHP>") >= 0);
 
 function transfers(map) {
     const out = [];

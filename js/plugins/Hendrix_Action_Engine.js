@@ -14843,9 +14843,32 @@ function sH_updateAutoCollision() {
 //============================================================
 let sH_pendingEnemyDeaths = [];
 
+function sH_eventHasDeathPage(event) {
+	const data = event.event && event.event();
+	if (!data || !data.pages) return false;
+	return data.pages.some(page => (page.list || []).some(command =>
+		(command.code === 108 || command.code === 408) &&
+		String(command.parameters[0] || "").includes("<death>")
+	));
+}
+
 function sH_queueEnemyDeath(event) {
-	if (!sH_combatConfig().autoEnemyDeath) return;
 	if (!event || event._isMinionActor || event.linkedActorId) return;
+	const note = (event.event && event.event() && event.event().note) || "";
+	if (/<boss>/i.test(note) && sH_eventHasDeathPage(event)) {
+		if (event._mathDeathQueued) return;
+		event._mathDeathQueued = true;
+		const interpreter = new Game_Interpreter();
+		interpreter._eventId = event._eventId;
+		PluginManager.callCommand(interpreter, HpluginName, "StopQueue", {});
+		PluginManager.callCommand(interpreter, HpluginName, "ControlSelfSwitch", {
+			state: "true",
+			comment: "<death>",
+			eventId: String(event._eventId)
+		});
+		return;
+	}
+	if (!sH_combatConfig().autoEnemyDeath) return;
 	if (!sH_pendingEnemyDeaths.includes(event)) sH_pendingEnemyDeaths.push(event);
 }
 

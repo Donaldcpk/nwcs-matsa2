@@ -296,103 +296,12 @@ function foes(list) {
 }
 
 function bossEvent(x, y) {
-    const bossImage = character("$BigMonster1", 0, 2);
-    const frozen = JSON.parse(JSON.stringify(SLIME.pages[2]));
-    const stun = JSON.parse(JSON.stringify(SLIME.pages[3]));
-    const death = JSON.parse(JSON.stringify(SLIME.pages[4]));
-    frozen.image = bossImage;
-    stun.image = bossImage;
-    death.image = bossImage;
-    death.list.splice(1, 0,
-        cmd(121, 0, [41, 41, 0]),
-        cmd(121, 0, [17, 17, 1]),
-        cmd(101, 0, ["", 0, 0, 2, ""]),
-        cmd(401, 0, ["守護者倒下了。"]),
-        cmd(401, 0, ["去碰中間出現的光門。"])
-    );
-
-    const patternBody = function(commands) {
-        return commands;
-    };
-    const patterns = [
-        patternBody([
-            se(1, "Fire2"),
-            spawnCmd(1, "Enemy Fire Disc", "this", "detected target"),
-            cmd(230, 1, [25]),
-            spawnCmd(1, "Enemy Fire Disc", "this + random(-0.4:0.4), this", "detected target")
-        ]),
-        patternBody([
-            se(1, "Ice2"),
-            spawnCmd(1, "Enemy Snowflake", "this, this-0.5", "detected target"),
-            cmd(230, 1, [30]),
-            spawnCmd(1, "Enemy Ice Comet", "detected target", "")
-        ]),
-        patternBody([
-            se(1, "Sword1"),
-            spawnCmd(1, "Boss: Sword", "player", ""),
-            cmd(230, 1, [20]),
-            spawnCmd(1, "Boss: Sword Down", "player + random(-2:2), player + random(-2:2)", "")
-        ]),
-        patternBody([
-            se(1, "Fire2"),
-            spawnCmd(1, "Enemy Fire Dagger", "this + random(-0.6:0.6), this", "detected target"),
-            spawnCmd(1, "Enemy Fire Dagger", "this + random(-0.6:0.6), this", "detected target"),
-            spawnCmd(1, "Enemy Fire Dagger", "this + random(-0.6:0.6), this", "detected target")
-        ]),
-        patternBody([
-            se(1, "Wind1"),
-            spawnCmd(1, "Boss: Sword (Chase Hero)", "this", "detected target"),
-            hitboxCmd(1, "<dmg: 18 - 28> <enemyHitbox> <hitbox: 2.2, 2.2>", 18)
-        ])
-    ];
-
-    const attack = [
-        cmd(122, 0, [60, 60, 0, 2, 1, 5])
-    ];
-    patterns.forEach(function(body, index) {
-        attack.push(cmd(111, 0, [1, 60, 0, index + 1]));
-        body.forEach(function(command) { attack.push(command); });
-        attack.push(cmd(0, 1, []));
-        attack.push(cmd(412, 0, []));
-    });
-    attack.push(cmd(230, 0, [90]));
-    attack.push(cmd(0, 0, []));
-
-    return event("Angel Boss", x, y, [
-        page({
-            image: bossImage,
-            list: [cmd(230, 0, [60]), cmd(0, 0, [])],
-            trigger: 4,
-            moveType: 0,
-            moveSpeed: 3,
-            stepAnime: true
-        }),
-        page({
-            conditions: { switch1Id: 43, switch1Valid: true },
-            image: bossImage,
-            list: attack,
-            trigger: 4,
-            moveType: 2,
-            moveSpeed: 3,
-            moveFrequency: 4,
-            stepAnime: true
-        }),
-        frozen,
-        stun,
-        death
-    ], "<hp: 900> <enemy> <boss>");
+    return require("./port_angel_boss").bossEvent(x, y);
 }
 
 function hudEvent() {
-    const script = [
-        "var boss = $gameMap.events().filter(function(e){",
-        " if (!e || e._erased) return false;",
-        " return ((e.event().note || \"\").indexOf(\"<boss>\") >= 0);",
-        "})[0];",
-        "$gameSwitches.setValue(17, !!boss);"
-    ].join("");
     return event("Boss血條", 1, 1, [page({
-        list: [cmd(355, 0, [script]), cmd(230, 0, [45]), cmd(0, 0, [])],
+        list: [cmd(0, 0, [])],
         trigger: 4,
         priorityType: 0,
         through: true,
@@ -574,10 +483,9 @@ function map007() {
     }
     const events = [null];
     events.push(event("告示", 13, 18, personPages(textCmds([
-        "塔頂。課題是中一基礎代數（二），解方程式。",
-        "先在水晶答對 3 題，中間的門才會開。",
-        "首領有五種招式：火盤、冰花加冰彗星、落劍、火匕首、追擊劍加近身。",
-        "不要站樁。空白鍵衝刺，U 貼身攻擊。南邊可以先回去。"
+        "這裡是塔頂。先答對 3 題，中間的門才會開。",
+        "門後是天使首領，會連放八招。",
+        "用空白鍵衝刺躲開。南邊可以先回去。"
     ], 0))));
     events.push(event("答題石", 19, 18, crystalPages(quizList(1004, 1, 45, "中一 基礎代數（二）", 43))));
     events.push(event("首領之門", 16, 14, [
@@ -602,13 +510,8 @@ function map007() {
     ]));
     events.push(event("回石洞", 16, 24, doorPages(transferList(6, 16, 4))));
     events.push(bossEvent(16, 6));
+    require("./port_angel_boss").supportEvents(16, 6).forEach(function(ev) { events.push(ev); });
     events.push(hudEvent());
-    foes([
-        { template: DEMON, x: 8, y: 4 },
-        { template: DEMON, x: 24, y: 4 },
-        { template: DEMON, x: 8, y: 9 },
-        { template: DEMON, x: 24, y: 9 }
-    ]).forEach(function(ev) { events.push(ev); });
     events.push(event("光門", 16, 8, [
         page({
             list: [cmd(0, 0, [])],
@@ -630,7 +533,7 @@ function map007() {
             directionFix: true
         })
     ]));
-    return makeMap({
+    const map = makeMap({
         width: 34,
         height: 26,
         tilesetId: 6,
@@ -638,10 +541,12 @@ function map007() {
         wall: 48,
         bgm: "Castle1",
         displayName: "塔頂決戰",
-        note: "主線第 5 圖。中一基礎代數（二）。首領 Angel Boss，五種招式。",
+        note: "主線第 5 圖。天使首領，八招要躲開。",
         blocked: blocked,
         events: assignIds(events)
     });
+    require("./port_angel_boss").paintRegions(map, 16, 6);
+    return map;
 }
 
 function patchVillage(map) {
@@ -781,6 +686,7 @@ function patchSystem(startX, startY) {
         if (!list[index]) list[index] = text;
     }
     nameAt(system.switches, 17, "Boss血條");
+    nameAt(system.switches, 18, "首領召喚");
     nameAt(system.switches, 41, "塔頂Boss已打倒");
     nameAt(system.switches, 43, "塔頂門已開");
     nameAt(system.switches, 70, "過圖檢查");

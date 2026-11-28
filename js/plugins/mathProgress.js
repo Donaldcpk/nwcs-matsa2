@@ -18,8 +18,8 @@
     const LONG_SWORD = 2;
 
     const LESSONS = [
-        { id: 2, name: "火北首", mp: 15, slot: "Skill 1", key: "q", pad: "R1", cast: "Fire Dagger",
-            what: "火北首會朝前方射出火匕首。想拉開距離時用。消耗 15 MP。" },
+        { id: 2, name: "火匕首", mp: 15, slot: "Skill 1", key: "q", pad: "R1", cast: "Fire Dagger",
+            what: "火匕首會朝前方射出火匕首。想拉開距離時用。消耗 15 MP。" },
         { id: 11, name: "傳送", mp: 15, slot: "Skill 2", key: "c", pad: "R2", cast: "Teleportation",
             what: "傳送會朝你正在走的方向瞬移。被圍住時用。消耗 15 MP。" },
         { id: 5, name: "冰霜", mp: 20, slot: "Skill 3", key: "f", pad: "L1", cast: "Snowflake",
@@ -146,7 +146,7 @@
         if (!state.lessons[5] && state.schoolVisit < 2) return "今天先上到這裡。下次再進村，來學冰霜。";
         if (!state.lessons[3] && !state.cleared[5]) return "清完試煉門廳再回來，才教火盤。";
         if (!state.lessons[3]) return "離開村子再進來，才教下一課。";
-        return "四課都上完了。按 Tab 或手掣圓形（○）可以自己換格。換上之後會留著。";
+        return "四課都上完了。按 Tab 或手掣圓形（○），先選格子再選技能。換上之後會留著。";
     }
 
     window.MATH_schoolInteract = function(interpreter) {
@@ -193,24 +193,120 @@
         }
         if (step.phase === "learned") {
             step.phase = "equip";
-            $gameMessage.add("按 Tab，或手掣按圓形（○），把" + lesson.name + "放進「" + lesson.slot + "」。放進去會一直留著。");
-            $gameMessage.add("這一格：鍵盤 " + lesson.key.toUpperCase() + "，手掣 " + lesson.pad + "。平板可點畫面上的同一格。");
+            $gameMessage.add("先把這句話關掉。再按 Tab，或手掣圓形（○）。");
+            $gameMessage.add("先選 " + lesson.key.toUpperCase() + "／" + lesson.pad + "，再選" + lesson.name + "。放進去會留著。");
             return true;
         }
         return false;
     }
 
-    function onTabEquip() {
+    const HOTBAR_SLOTS = [
+        { id: 1791359613814, name: "Skill 1", label: "Q／R1", key: "q" },
+        { id: 1791359681931, name: "Skill 2", label: "C／R2", key: "c" },
+        { id: 1791359696384, name: "Skill 3", label: "F／L1", key: "f" }
+    ];
+
+    function learnedCombatSkills() {
+        const actor = $gameParty.leader();
+        if (!actor) return [];
+        return actor.skills().filter(function(skill) {
+            return skill && skill.id > 1 && skill.occasion !== 3;
+        });
+    }
+
+    function circlePressed() {
+        let down = false;
+        if (Input.isTriggered("hud_adjust_hotbar")) down = true;
+        const pads = navigator.getGamepads ? navigator.getGamepads() : null;
+        if (pads) {
+            for (let i = 0; i < pads.length; i++) {
+                const pad = pads[i];
+                if (pad && pad.buttons && pad.buttons[1] && pad.buttons[1].pressed) down = true;
+            }
+        }
+        const was = !!($gameTemp && $gameTemp._mathCircleWasDown);
+        if ($gameTemp) $gameTemp._mathCircleWasDown = down;
+        return down && !was;
+    }
+
+    function canOpenHotbar() {
+        if (!$gameParty || !$gameParty.leader()) return false;
+        if ($gameMessage && $gameMessage.isBusy()) return false;
+        if ($gameMap && $gameMap.isEventRunning && $gameMap.isEventRunning()) return false;
+        if (!$gameTemp) return false;
+        if ($gameTemp._mathHotbarPick) return false;
+        return true;
+    }
+
+    function assignSkillToSlot(slot, skillId) {
+        const interp = ($gameMap && $gameMap._interpreter) || {};
+        PluginManager.callCommand(interp, "Hendrix_HUD_Designer", "HotbarPushPush", {
+            Name: slot.name,
+            skillId: String(skillId),
+            itemId: "0",
+            weaponId: "0",
+            armorId: "0"
+        });
+        const bar = window.HendrixHUDHotbar;
+        if (bar && typeof bar.setSlotData === "function") bar.setSlotData(slot.id, "skill", skillId);
+        rememberSkillSlot(slot.id, skillId);
         const state = sys();
         const step = state.step;
-        if (!step || step.phase !== "equip") return;
-        if (!Input.isTriggered("tab") && !Input.isTriggered("hud_adjust_hotbar")) return;
-        const lesson = LESSONS.filter(function(row) { return row.id === step.lesson; })[0];
-        pushHotbar(lesson.slot, lesson.id);
-        step.phase = "dry";
-        const actor = $gameParty.leader();
-        if (actor) actor.setMp(0);
-        $gameMessage.add(lesson.name + "已在快捷欄。我先把魔力清空。按 " + lesson.key.toUpperCase() + "，會放不出來。");
+        const lesson = step && LESSONS.filter(function(row) { return row.id === step.lesson; })[0];
+        if (step && step.phase === "equip" && lesson && slot.name === lesson.slot && skillId === lesson.id) {
+            step.phase = "dry";
+            const actor = $gameParty.leader();
+            if (actor) actor.setMp(0);
+            return lesson.name + "已放進 " + slot.label + "。我先把魔力清空。按 " + lesson.key.toUpperCase() + "，會放不出來。";
+        }
+        if (step && step.phase === "equip" && lesson) {
+            return "已放進 " + slot.label + "，會留著。這一課請改放到 " + lesson.key.toUpperCase() + "／" + lesson.pad + "。";
+        }
+        return ($dataSkills[skillId] ? $dataSkills[skillId].name : "技能") + "已放進 " + slot.label + "。這一格會留著。";
+    }
+
+    function openHotbarChooser() {
+        const skills = learnedCombatSkills();
+        if (!skills.length) {
+            $gameMessage.add("還沒學會可以放的技能。先去學堂。");
+            return;
+        }
+        $gameTemp._mathHotbarSkills = skills.map(function(skill) { return skill.id; });
+        $gameMessage.add("放進哪一格？放好會留著。");
+        $gameMessage.setChoices(["Q／R1", "C／R2", "F／L1", "取消"], 0, 3);
+        $gameMessage.setChoiceCallback(function(n) {
+            $gameTemp._mathHotbarPick = { step: "slot", n: n };
+        });
+    }
+
+    function pollHotbar() {
+        const open = circlePressed() || Input.isTriggered("tab");
+        if (open && canOpenHotbar()) openHotbarChooser();
+        const pick = $gameTemp && $gameTemp._mathHotbarPick;
+        if (!pick || ($gameMessage && $gameMessage.isBusy())) return;
+        $gameTemp._mathHotbarPick = null;
+        if (pick.step === "slot") {
+            if (pick.n < 0 || pick.n > 2) return;
+            $gameTemp._mathHotbarSlot = pick.n;
+            const skills = learnedCombatSkills();
+            $gameTemp._mathHotbarSkills = skills.map(function(skill) { return skill.id; });
+            const labels = skills.map(function(skill) { return skill.name; });
+            labels.push("返回");
+            $gameMessage.add("放哪一個技能？");
+            $gameMessage.setChoices(labels, 0, labels.length - 1);
+            $gameMessage.setChoiceCallback(function(n) {
+                $gameTemp._mathHotbarPick = { step: "skill", n: n };
+            });
+            return;
+        }
+        const ids = $gameTemp._mathHotbarSkills || [];
+        if (pick.n < 0 || pick.n >= ids.length) {
+            openHotbarChooser();
+            return;
+        }
+        const slot = HOTBAR_SLOTS[$gameTemp._mathHotbarSlot];
+        if (!slot) return;
+        $gameMessage.add(assignSkillToSlot(slot, ids[pick.n]));
     }
 
     function onDryCast() {
@@ -336,9 +432,9 @@
 
     const _gainHp = Game_Actor.prototype.gainHp;
     Game_Actor.prototype.gainHp = function(value) {
-        if (value < 0 && $gameTemp && Graphics.frameCount < ($gameTemp._mathInvulnUntil || 0) && this === $gameParty.leader()) {
-            return;
-        }
+        const leader = $gameParty.leader();
+        const spawnGuard = $gameTemp && Graphics.frameCount < ($gameTemp._mathInvulnUntil || 0) && this === leader;
+        if (value < 0 && spawnGuard) return;
         _gainHp.call(this, value);
     };
 
@@ -416,7 +512,7 @@
 
     const _sceneUpdate = Scene_Map.prototype.update;
     Scene_Map.prototype.update = function() {
-        onTabEquip();
+        pollHotbar();
         onDryCast();
         if ($gameTemp && $gameTemp._mathRespawning && $gamePlayer && !$gamePlayer.isTransferring()) {
             $gameTemp._mathRespawning = false;
@@ -529,7 +625,7 @@
             scene.addChild(_bossReadout);
         }
         const boss = $gameMap.events().filter(function(ev) {
-            return ev && ev.event() && /<boss>/i.test(ev.event().note || "");
+            return ev && !ev._erased && ev.event() && /<boss>/i.test(ev.event().note || "");
         })[0];
         const bitmap = _bossReadout.bitmap;
         bitmap.clear();
@@ -562,3 +658,4 @@
 
     lockSkillSlots();
 })();
+
