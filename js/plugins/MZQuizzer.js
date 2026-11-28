@@ -348,14 +348,43 @@
         return _MZQ_updateWaitMode.call(this);
     };
 
+    function mzqGraceActive() {
+        return !!($gameTemp && $gameTemp._mzqGraceUntil && Graphics.frameCount < $gameTemp._mzqGraceUntil);
+    }
+
+    function mzqCombatHeld() {
+        return !!($gameTemp && ($gameTemp._mzqCombatPause || mzqGraceActive()));
+    }
+
+    function mzqLockPlayer() {
+        if (!$gameTemp || !$gamePlayer || !$gameTemp._mzqLock) return;
+        var lock = $gameTemp._mzqLock;
+        $gamePlayer._x = lock.x;
+        $gamePlayer._y = lock.y;
+        $gamePlayer._realX = lock.rx;
+        $gamePlayer._realY = lock.ry;
+    }
+
     function mzqBeginCombatPause() {
         if (!$gameTemp || !$gameMap) return;
-        if (!$gameTemp._mzqCombatPause) {
+        if (!$gameTemp._mzqCombatPause && !mzqGraceActive()) {
             $gameTemp._mzqSavedEventsPaused = !!$gameMap.eventsPaused;
         }
+        $gameTemp._mzqGraceUntil = 0;
         $gameTemp._mzqCombatPause = true;
+        $gameSystem._mathQuizOpened = true;
         $gameMap.eventsPaused = true;
+        if ($gamePlayer && !$gameTemp._mzqLock) {
+            $gameTemp._mzqLock = {
+                x: $gamePlayer.x,
+                y: $gamePlayer.y,
+                rx: $gamePlayer._realX,
+                ry: $gamePlayer._realY
+            };
+        }
     }
+
+    window.MATH_beginQuizPause = mzqBeginCombatPause;
 
     function mzqQuizStillOpen() {
         if (!$gameTemp || !$gameTemp._mzqCombatPause) return false;
@@ -368,7 +397,19 @@
     function mzqEndCombatPause() {
         if (!$gameTemp || !$gameTemp._mzqCombatPause || !$gameMap) return;
         $gameTemp._mzqCombatPause = false;
-        if ($gameTemp._mzqSavedEventsPaused) return;
+        // About 0.75s. Neither side moves or takes damage while this runs.
+        $gameTemp._mzqGraceUntil = Graphics.frameCount + 45;
+    }
+
+    function mzqFinishGrace() {
+        if (!$gameTemp || !$gameMap || !$gameTemp._mzqGraceUntil) return;
+        if (Graphics.frameCount < $gameTemp._mzqGraceUntil) return;
+        $gameTemp._mzqGraceUntil = 0;
+        $gameTemp._mzqLock = null;
+        if ($gameTemp._mzqSavedEventsPaused) {
+            $gameTemp._mzqSavedEventsPaused = undefined;
+            return;
+        }
         $gameMap.eventsPaused = false;
         $gameMap.pausingEvent = null;
         $gameTemp._mzqSavedEventsPaused = undefined;
@@ -440,7 +481,12 @@
             $gameSystem._mzqTextCursor[chapter] = (idx + 1) % bank.length;
             $gameVariables.setValue(991, item.choices[n]);
             if (n === item.answer) processCorrectAnswer();
-            else processWrongAnswer();
+            else {
+                var shown = item.expect || item.choices[item.answer];
+                var work = item.work ? item.work : "";
+                $gameTemp._mzqExplain = "正解是 " + shown + "。" + (work ? work + "。" : "") + "看過不算通過，換一題再答對才算。";
+                processWrongAnswer();
+            }
         });
     }
 
@@ -605,6 +651,8 @@
                 if (n === correctIndex) {
                     processCorrectAnswer();
                 } else {
+                    var letter = choices[correctIndex];
+                    $gameTemp._mzqExplain = "正解是 " + letter + "。看過不算通過，換一題再答對才算。";
                     processWrongAnswer();
                 }
 
@@ -666,7 +714,8 @@
 
         $gameVariables.setValue(993, $gameVariables.value(993) + 1); 
         $gameVariables.setValue(996, $gameVariables.value(996) + 1); 
-        $gameVariables.setValue(997, 0); 
+        $gameVariables.setValue(997, 0);
+        if (window.MATH_onQuizResult) window.MATH_onQuizResult(true); 
 
         $gameScreen.showPicture(99, "MZQ_correctAnswer", 1, 640, 360, 100, 100, 255, 0);
         AudioManager.playSe({name: "MZQ_correctAnswer", volume: 90, pitch: 100, pan: 0});
@@ -680,7 +729,12 @@
         
         $gameVariables.setValue(994, $gameVariables.value(994) + 1); 
         $gameVariables.setValue(997, $gameVariables.value(997) + 1); 
-        $gameVariables.setValue(996, 0); 
+        $gameVariables.setValue(996, 0);
+        if (!$gameTemp._mzqTextMode) {
+            var wrongIndex = Number($gameVariables.value(992)) || 0;
+            $gameVariables.setValue(992, wrongIndex + 1);
+        }
+        if (window.MATH_onQuizResult) window.MATH_onQuizResult(false); 
 
         $gameScreen.showPicture(99, "MZQ_wrongAnswer", 1, 640, 360, 100, 100, 255, 0);
         AudioManager.playSe({name: "MZQ_wrongAnswer", volume: 90, pitch: 100, pan: 0});
@@ -782,19 +836,22 @@
         if ($gameTemp && $gameTemp._mzqCombatPause && !mzqQuizStillOpen()) {
             mzqEndCombatPause();
         }
-        if ($gameTemp && $gameTemp._mzqCombatPause && $gameMap) {
+        mzqFinishGrace();
+        if (mzqCombatHeld() && $gameMap) {
             $gameMap.eventsPaused = true;
+            mzqLockPlayer();
         }
         _Scene_Map_update_MZQ.call(this);
-        if ($gameTemp && $gameTemp._mzqCombatPause && $gameMap) {
+        if (mzqCombatHeld() && $gameMap) {
             $gameMap.eventsPaused = true;
+            mzqLockPlayer();
         }
         tryMzqQuestionTimeout(this);
     };
 
     const _MZQ_Game_Actor_gainHp = Game_Actor.prototype.gainHp;
     Game_Actor.prototype.gainHp = function(value) {
-        if (value < 0 && $gameTemp && $gameTemp._mzqCombatPause && $gameParty && this === $gameParty.leader()) {
+        if (value < 0 && mzqCombatHeld() && $gameParty && this === $gameParty.leader()) {
             return;
         }
         _MZQ_Game_Actor_gainHp.call(this, value);

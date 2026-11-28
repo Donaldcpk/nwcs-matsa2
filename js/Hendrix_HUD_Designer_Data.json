@@ -90,8 +90,8 @@
     "slotBgImage": "system/Hendrix_HUD_Designer/on_screen_slot.png",
     "hotbarSlotName": "Skill 1",
     "hotbarBehavior": "skill_only",
-    "hotbarKeyboard": "1",
-    "hotbarGamepad": "LB",
+    "hotbarKeyboard": "Q",
+    "hotbarGamepad": "RB",
     "hotbarTextOutline": 3,
     "qtyTextSize": 22,
     "btnTextSize": 21,
@@ -100,7 +100,8 @@
     "btnTextPadding": -8,
     "hotbarTextFont": "Abaddon-Bold",
     "hotbarOutlineWidth": 0,
-    "slotBgImageImg": {}
+    "slotBgImageImg": {},
+    "autoUnequipDepleted": false
   },
   {
     "type": "hotbarSlot",
@@ -112,8 +113,8 @@
     "slotBgImage": "system/Hendrix_HUD_Designer/on_screen_slot.png",
     "hotbarSlotName": "Skill 2",
     "hotbarBehavior": "skill_only",
-    "hotbarKeyboard": "2",
-    "hotbarGamepad": "RB",
+    "hotbarKeyboard": "C",
+    "hotbarGamepad": "RT",
     "hotbarTextOutline": 3,
     "qtyTextSize": 22,
     "btnTextSize": 21,
@@ -124,7 +125,8 @@
     "_cloneOriginNx": 0.6513157894736842,
     "_cloneOriginNy": 0.8382066276803118,
     "_cloneAltShift": false,
-    "slotBgImageImg": {}
+    "slotBgImageImg": {},
+    "autoUnequipDepleted": false
   },
   {
     "type": "hotbarSlot",
@@ -136,8 +138,8 @@
     "slotBgImage": "system/Hendrix_HUD_Designer/on_screen_slot.png",
     "hotbarSlotName": "Skill 3",
     "hotbarBehavior": "skill_only",
-    "hotbarKeyboard": "3",
-    "hotbarGamepad": "RT",
+    "hotbarKeyboard": "F",
+    "hotbarGamepad": "LB",
     "hotbarTextOutline": 3,
     "qtyTextSize": 22,
     "btnTextSize": 21,
@@ -148,7 +150,8 @@
     "_cloneOriginNx": 0.7368421052631579,
     "_cloneOriginNy": 0.8382066276803118,
     "_cloneAltShift": false,
-    "slotBgImageImg": {}
+    "slotBgImageImg": {},
+    "autoUnequipDepleted": false
   },
   {
     "type": "hotbarSlot",
@@ -161,7 +164,7 @@
     "hotbarSlotName": "Weapon",
     "hotbarBehavior": "weapon_only",
     "hotbarKeyboard": "leftclick",
-    "hotbarGamepad": "A",
+    "hotbarGamepad": "",
     "hotbarTextOutline": 3,
     "qtyTextSize": 22,
     "btnTextSize": 21,

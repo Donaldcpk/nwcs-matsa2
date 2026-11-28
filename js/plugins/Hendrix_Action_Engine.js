@@ -4775,6 +4775,9 @@ Game_Map.prototype.hasHpDecreased = function (eventId) {
 };
 
 PluginManager.registerCommand(HpluginName, "UpdateEventHp", function (args) {
+	if ($gameTemp && ($gameTemp._mzqCombatPause || ($gameTemp._mzqGraceUntil && Graphics.frameCount < $gameTemp._mzqGraceUntil))) {
+		return;
+	}
 	const eventIdArg = args.eventId;
 	const useWeaponAttack = args.useWeaponAttack || 'none';
 	const exceedMaxHealth = args.exceedMaxHealth === 'true';
