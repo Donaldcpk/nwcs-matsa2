@@ -6,7 +6,7 @@
 
 用 RPG Maker MZ 製作。戰鬥是地圖上的即時動作，不是回合制。
 
-現在公開的內容是 0.4.0，再加上手掣和技能快捷欄的修正，對應提交 `ad0c92b`。
+現在公開的內容是 0.4.0，再加上手掣、技能快捷欄，以及換圖時首領血條的修正，對應提交 `853e60f`。
 
 ## 特色功能
 
@@ -102,7 +102,7 @@ node tools/check_campaign.js
 
 ## 版本與變更
 
-公開內容對應提交 `ad0c92b`。變更紀錄見 [CHANGELOG.md](CHANGELOG.md)。版本號用 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
+公開內容對應提交 `853e60f`。變更紀錄見 [CHANGELOG.md](CHANGELOG.md)。版本號用 [Semantic Versioning](https://semver.org/lang/zh-TW/)。
 
 ## 授權與維護者
 

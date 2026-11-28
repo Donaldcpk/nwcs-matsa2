@@ -473,8 +473,13 @@
 
     const _refreshBar = EventHpBar.prototype.refresh;
     EventHpBar.prototype.refresh = function() {
+        if (!this.transform || this._destroyed) return;
         _refreshBar.call(this);
         if (!this._event || this._event._hideHpBar) return;
+        if (this._mathLv && !this._mathLv.transform) {
+            this._mathLv = null;
+            this._mathNum = null;
+        }
         if (!this._mathLv) {
             this._mathLv = new Sprite(new Bitmap(96, 18));
             this._mathLv.anchor.set(0.5, 1);
@@ -494,14 +499,35 @@
     };
 
     let _bossReadout = null;
+    function bossReadoutAlive() {
+        return !!(_bossReadout && _bossReadout.transform && !_bossReadout._destroyed);
+    }
+
+    function detachBossReadout() {
+        if (!bossReadoutAlive()) {
+            _bossReadout = null;
+            return;
+        }
+        if (_bossReadout.parent) _bossReadout.parent.removeChild(_bossReadout);
+    }
+
+    const _terminateMap = Scene_Map.prototype.terminate;
+    Scene_Map.prototype.terminate = function() {
+        detachBossReadout();
+        _terminateMap.call(this);
+    };
+
     function updateBossReadout() {
-        if (!_bossReadout) {
+        const scene = SceneManager._scene;
+        if (!(scene instanceof Scene_Map) || !scene._spriteset) return;
+        if (!bossReadoutAlive()) {
             _bossReadout = new Sprite(new Bitmap(360, 28));
             _bossReadout.z = 20;
         }
-        const scene = SceneManager._scene;
-        if (!(scene instanceof Scene_Map) || !scene._spriteset) return;
-        if (!_bossReadout.parent) scene.addChild(_bossReadout);
+        if (_bossReadout.parent !== scene) {
+            if (_bossReadout.parent) _bossReadout.parent.removeChild(_bossReadout);
+            scene.addChild(_bossReadout);
+        }
         const boss = $gameMap.events().filter(function(ev) {
             return ev && ev.event() && /<boss>/i.test(ev.event().note || "");
         })[0];
