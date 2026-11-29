@@ -336,6 +336,27 @@ check("首領之門自己會看答題數", maps[7].events.find(function(ev) { re
 check("學堂不再用進村次數鎖課", progress.indexOf("schoolVisit >= 2") < 0 && progress.indexOf("schoolVisit >= 3") < 0);
 check("泉水不再回血", !fs.readFileSync(path.join(root, "js/plugins/hpSupport.js"), "utf8").includes("actor.gainHp(heal)"));
 check("有 iPad 觸控外掛", fs.readFileSync(path.join(root, "js/plugins.js"), "utf8").includes('"name":"mathTouch"'));
+const pixelPlugin = fs.readFileSync(path.join(root, "js/plugins/mathPixelFx.js"), "utf8");
+const pixelManifest = readJson("img/pictures/PixelFX/manifest.json");
+check("有像素特效外掛", fs.readFileSync(path.join(root, "js/plugins.js"), "utf8").includes('"name":"mathPixelFx"'));
+["Fire Dagger", "Teleportation", "Snowflake", "Fire Disc"].forEach(function(name) {
+    check("特效接上 " + name, pixelPlugin.includes('"' + name + '"'));
+});
+check("特效掛在施放、生成、碰撞和傳送", ["setValue", "spawnEvent", "checkCollide", "teleportTo"].every(function(name) {
+    return pixelPlugin.includes(name);
+}));
+check("特效不接收點擊", pixelPlugin.includes("interactive = false") && pixelPlugin.includes("interactiveChildren = false"));
+check("像素圖清單有十張", Object.keys(pixelManifest.sheets).length === 10);
+Object.keys(pixelManifest.sheets).forEach(function(key) {
+    const sheet = pixelManifest.sheets[key];
+    const file = path.join(root, "img/pictures", sheet.file + ".png");
+    const buf = fs.readFileSync(file);
+    const width = buf.readUInt32BE(16);
+    const height = buf.readUInt32BE(20);
+    const rows = Math.ceil(sheet.frames / sheet.cols);
+    check(key + " 圖尺寸正確", buf[0] === 0x89 && width === sheet.cols * sheet.w && height === rows * sheet.h, width + "x" + height);
+});
+check("公開站沒有 AIQ 題圖資料夾", !fs.existsSync(path.join(root, "img/pictures/AIQ")));
 check("觸控會施放技能並顯示血包", fs.readFileSync(path.join(root, "js/plugins/mathTouch.js"), "utf8").includes("MATH_castHotbar") && fs.readFileSync(path.join(root, "js/plugins/mathTouch.js"), "utf8").includes("MATH_packStatus"));
 
 const storyNeed = ["slope", "signed", "algebra", "growth", "constraints", "tools", "shop", "academy", "optimize", "recheck"];
