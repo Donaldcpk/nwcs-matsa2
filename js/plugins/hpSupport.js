@@ -9,15 +9,14 @@
  * 有大血包時，這一格會優先放大血包。
  * 沒受傷時每秒回復 1 HP。受傷後 2 秒內不回血。
  * 角色滿血大約 150，從空血慢慢回到滿大約要 2 分半。
- * 回復之泉按 E，回復一半 HP，同一口泉 45 秒後才能再用。
+ * 畫面上的血包鍵會顯示還剩幾個。
+ * 泉水已封閉，不再免費回血。
  */
 (() => {
     const SMALL_PACK_ID = 7;
     const LARGE_PACK_ID = 8;
     const REGEN_FRAMES = 60;
     const HURT_PAUSE_FRAMES = 120;
-    const SPRING_COOLDOWN_MS = 45000;
-    const SPRING_HEAL_RATE = 0.5;
 
     function isHealthPack(item) {
         return !!(item && DataManager.isItem(item) && (item.id === SMALL_PACK_ID || item.id === LARGE_PACK_ID));
@@ -59,32 +58,9 @@
     window.MATH_equipBestHealthPack = equipBestPack;
 
     window.MATH_useSpring = function() {
-        const actor = $gameParty.leader();
-        if (!$gameSystem._mathSpringAt) $gameSystem._mathSpringAt = {};
-        const key = String($gameMap.mapId());
-        const now = Date.now();
-        const last = $gameSystem._mathSpringAt[key] || 0;
-        const left = SPRING_COOLDOWN_MS - (now - last);
-        if (!actor || !actor.isAlive()) {
-            $gameVariables.setValue(75, 2);
-            return;
-        }
-        if (actor.hp >= actor.mhp) {
-            $gameVariables.setValue(75, 2);
-            return;
-        }
-        if (last && left > 0) {
-            $gameVariables.setValue(75, 0);
-            $gameVariables.setValue(77, Math.ceil(left / 1000));
-            return;
-        }
-        let heal = Math.max(1, Math.floor(actor.mhp * SPRING_HEAL_RATE));
-        const room = actor.mhp - actor.hp;
-        if (heal > room) heal = room;
-        actor.gainHp(heal);
-        $gameSystem._mathSpringAt[key] = now;
-        $gameVariables.setValue(75, 1);
-        $gameVariables.setValue(76, heal);
+        $gameVariables.setValue(75, 3);
+        $gameMessage.add("這口泉已經封了，不會再免費回血。");
+        $gameMessage.add("要補血就按畫面上的血包鍵。不夠的話，去商店買。回血是你自己的取捨。");
     };
 
     const _Game_Party_gainItem = Game_Party.prototype.gainItem;

@@ -180,10 +180,14 @@ function transfers(map) {
 });
 
 const villageExit = maps[69].events.find(function(ev) { return ev && ev.name === "Transfer (Mountain Village)"; });
-check("示範村北口仍前往地圖 5", villageExit && villageExit.pages[0].list.some(function(c) {
-    return c.code === 201 && c.parameters[1] === 5 && c.parameters[2] === 9 && c.parameters[3] === 23;
+check("示範村北口改由學堂決定去向", villageExit && villageExit.pages[0].list.some(function(c) {
+    return c.code === 355 && String(c.parameters[0]).indexOf("MATH_leaveVillage") >= 0;
 }));
 check("地圖 5 的 (9,23) 可走", walkable(maps[5], 9, 23));
+const slopeDoor = maps[1].events.find(function(ev) { return ev && ev.name === "北門"; });
+check("試煉坡北門先去村子", slopeDoor.pages[0].list.some(function(c) {
+    return c.code === 201 && c.parameters[1] === 69 && walkable(maps[69], c.parameters[2], c.parameters[3]);
+}));
 
 [1, 4, 5, 6, 7, 69].forEach(function(id) {
     const quiz = commands(maps[id]).some(function(row) {
@@ -311,6 +315,74 @@ doorCtx.$gameMap = {
     events: function() { return [null, alive, fallen, corpse, optional, bossEnemy, erased, summon]; }
 };
 check("倒下、可選和首領不擋北門", doorCtx.window.MATH_requiredEnemiesLeft() === 2, String(doorCtx.window.MATH_requiredEnemiesLeft()));
+const spawned = fake(9, "<enemy>");
+spawned.isSpawnEvent = true;
+const hidden = fake(10, "<enemy>");
+hidden.page = function() { return null; };
+doorCtx.$gameMap.events = function() { return [null, alive, fallen, corpse, optional, bossEnemy, erased, summon, spawned, hidden]; };
+check("召喚和小怪未出現時不擋北門", doorCtx.window.MATH_requiredEnemiesLeft() === 2, String(doorCtx.window.MATH_requiredEnemiesLeft()));
+
+const goods = doorCtx.window.MATH_shopGoods();
+check("商店有血包、大血包、魔力藥和長劍", goods.length === 4 && goods[0][1] === 7 && goods[1][1] === 8 && goods[2][1] === 11 && goods[3][0] === 1 && goods[3][1] === 2);
+
+const topQuiz = maps[7].events.find(function(ev) { return ev && ev.name === "答題石"; });
+check("塔頂答對 3 題的條件寫對", topQuiz.pages[0].list.some(function(c) {
+    return c.code === 111 && JSON.stringify(c.parameters) === JSON.stringify([1, 45, 0, 3, 1]);
+}));
+check("首領之門自己會看答題數", maps[7].events.find(function(ev) { return ev && ev.name === "首領之門"; }).pages[0].list.some(function(c) {
+    return c.code === 355 && String(c.parameters[0]).indexOf("MATH_enterBossArena") >= 0;
+}));
+
+check("學堂不再用進村次數鎖課", progress.indexOf("schoolVisit >= 2") < 0 && progress.indexOf("schoolVisit >= 3") < 0);
+check("泉水不再回血", !fs.readFileSync(path.join(root, "js/plugins/hpSupport.js"), "utf8").includes("actor.gainHp(heal)"));
+check("有 iPad 觸控外掛", fs.readFileSync(path.join(root, "js/plugins.js"), "utf8").includes('"name":"mathTouch"'));
+check("觸控會施放技能並顯示血包", fs.readFileSync(path.join(root, "js/plugins/mathTouch.js"), "utf8").includes("MATH_castHotbar") && fs.readFileSync(path.join(root, "js/plugins/mathTouch.js"), "utf8").includes("MATH_packStatus"));
+
+const storyNeed = ["slope", "signed", "algebra", "growth", "constraints", "tools", "shop", "academy", "optimize", "recheck"];
+const storyFound = new Set();
+[1, 4, 5, 6, 7, 69].forEach(function(id) {
+    const blob = JSON.stringify(maps[id]);
+    storyNeed.forEach(function(name) {
+        if (blob.indexOf("<story:" + name + ">") >= 0) storyFound.add(name);
+    });
+});
+check("有 10 段不同的故事", storyFound.size === 10, [...storyFound].join(","));
+const storyLines = [];
+[1, 4, 5, 6, 7, 69].forEach(function(id) {
+    maps[id].events.forEach(function(ev) {
+        if (!ev || JSON.stringify(ev).indexOf("<story:") < 0) return;
+        ev.pages.forEach(function(pg) {
+            pg.list.forEach(function(c) {
+                if (c.code === 401 && String(c.parameters[0]).length > 12) storyLines.push(c.parameters[0]);
+            });
+        });
+    });
+});
+["商店是取捨", "這一課在練單位", "傳送是位移", "冰霜是條件", "火盤會飛出去再飛回來"].forEach(function(line) {
+    check("學堂或商店故事有這句：" + line.slice(0, 8), progress.indexOf(line) >= 0);
+    storyLines.push(line);
+});
+check("故事句子各不相同", new Set(storyLines).size === storyLines.length, String(storyLines.length));
+check("故事句子夠多", storyLines.length >= 16, String(storyLines.length));
+check("第二波怪物有開關", [4, 5, 6].every(function(id) {
+    const name = { 4: "Fire Bat", 5: "Fire Mage", 6: "Demon Bat" }[id];
+    const sw = { 4: 51, 5: 52, 6: 53 }[id];
+    return maps[id].events.filter(function(ev) { return ev && ev.name === name; }).every(function(ev) {
+        return ev.pages[0].conditions.switch1Valid && ev.pages[0].conditions.switch1Id === sw;
+    });
+}));
+
+doorCtx.$gameSystem._mathProgress = { lessons: {}, streak: 0, cleared: {}, schoolVisit: 9, practice: { gold: 0, xp: 0 }, mainPaid: {} };
+doorCtx.$gameMessage = { add: function() {}, isBusy: function() { return false; }, setChoices: function() {}, setChoiceCallback: function() {} };
+doorCtx.$gamePlayer = { reserveTransfer: function(mapId) { this.dest = mapId; } };
+doorCtx.$gameSwitches = { value: function() { return false; }, setValue: function() {} };
+doorCtx.$gameVariables = doorCtx.$gameVariables || { value: function() { return 0; }, setValue: function() {} };
+const leave = { _mathLeaveAfter: "", setWaitMode: function() {} };
+doorCtx.window.MATH_leaveVillage(leave);
+check("沒上第一課不能離開村子", !doorCtx.$gamePlayer.dest && !leave._mathLeaveAfter);
+doorCtx.$gameSystem._mathProgress.lessons[2] = true;
+doorCtx.window.MATH_leaveVillage(leave);
+check("上完第一課會去環塔林徑", leave._mathLeaveAfter === "map4");
 
 if (failed) {
     console.error("failed", failed);

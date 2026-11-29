@@ -18,15 +18,26 @@
     const LONG_SWORD = 2;
 
     const LESSONS = [
-        { id: 2, name: "火匕首", mp: 15, slot: "Skill 1", key: "q", pad: "R1", cast: "Fire Dagger",
-            what: "火匕首會朝前方射出火匕首。想拉開距離時用。消耗 15 MP。" },
-        { id: 11, name: "傳送", mp: 15, slot: "Skill 2", key: "c", pad: "R2", cast: "Teleportation",
-            what: "傳送會朝你正在走的方向瞬移。被圍住時用。消耗 15 MP。" },
-        { id: 5, name: "冰霜", mp: 20, slot: "Skill 3", key: "f", pad: "L1", cast: "Snowflake",
-            what: "冰霜會射出一顆慢速冰花，碰到就炸開。消耗 20 MP。" },
-        { id: 3, name: "火盤", mp: 20, slot: "Skill 1", key: "q", pad: "R1", cast: "Fire Disc",
-            what: "火盤會向前飛再飛回來。快捷欄只有三格，這招會換進第 1 格。消耗 20 MP。" }
+        { id: 2, name: "火匕首", mp: 15, slot: "Skill 1", slotIndex: 0, key: "q", pad: "R1", cast: "Fire Dagger",
+            what: "火匕首會朝前方射出火匕首。想拉開距離時用。消耗 15 MP。",
+            story: "這一課在練單位和次序。先看清前方那一格，再把火送出去。像算式要先處理最前面的一步，不能一開始就跳去後面。" },
+        { id: 11, name: "傳送", mp: 15, slot: "Skill 2", slotIndex: 1, key: "c", pad: "R2", cast: "Teleportation",
+            what: "傳送會朝你正在走的方向瞬移。被圍住時用。消耗 15 MP。",
+            story: "傳送是位移。被圍住時換一個位置，像把一項從等號左邊移到右邊，式子還是同一題，只是你站的地方換了。" },
+        { id: 5, name: "冰霜", mp: 20, slot: "Skill 3", slotIndex: 2, key: "f", pad: "L1", cast: "Snowflake",
+            what: "冰霜會射出一顆慢速冰花，碰到就炸開。消耗 20 MP。",
+            story: "冰霜是條件。冰花要碰到才炸開。條件還沒成立，先不要把後面的計算做完。" },
+        { id: 3, name: "火盤", mp: 20, slot: "Skill 1", slotIndex: 0, key: "q", pad: "R1", cast: "Fire Disc",
+            what: "火盤會向前飛再飛回來。它會換進第 1 個技能鍵。消耗 20 MP。",
+            story: "火盤會飛出去再飛回來。像一個數代進式子之後，還要代回原式檢查。第 1 鍵會改成火盤，火匕首仍然學會了，之後可以再調。" }
     ];
+
+    const CAST_NAMES = {
+        2: "Fire Dagger",
+        3: "Fire Disc",
+        5: "Snowflake",
+        11: "Teleportation"
+    };
 
     const MAP_CHAPTERS = {
         1: ["1A01", "2A01", "3A01", "4A01", "5A01", "601"],
@@ -134,25 +145,23 @@
 
     function lessonAvailable() {
         const state = sys();
-        if (!state.lessons[2]) return LESSONS[0];
-        if (!state.lessons[11]) return LESSONS[1];
-        if (!state.lessons[5]) return state.schoolVisit >= 2 ? LESSONS[2] : null;
-        if (!state.lessons[3]) return state.cleared[5] && state.schoolVisit >= 3 ? LESSONS[3] : null;
+        for (let i = 0; i < LESSONS.length; i++) {
+            if (!state.lessons[LESSONS[i].id]) return LESSONS[i];
+        }
         return null;
     }
 
-    function blockedReason() {
-        const state = sys();
-        if (!state.lessons[5] && state.schoolVisit < 2) return "今天先上到這裡。下次再進村，來學冰霜。";
-        if (!state.lessons[3] && !state.cleared[5]) return "清完試煉門廳再回來，才教火盤。";
-        if (!state.lessons[3]) return "離開村子再進來，才教下一課。";
-        return "四課都上完了。按 Tab 或手掣圓形（○），先選格子再選技能。換上之後會留著。";
+    function lessonById(id) {
+        for (let i = 0; i < LESSONS.length; i++) {
+            if (LESSONS[i].id === id) return LESSONS[i];
+        }
+        return null;
     }
 
     window.MATH_schoolInteract = function(interpreter) {
         const state = sys();
         if (!Number($gameVariables.value(GRADE_VAR))) {
-            $gameMessage.add("學堂要先選年級。選好之後，五張主線會換成那個年級的題。");
+            $gameMessage.add("學堂要先選年級。中一到中六都可以，選了之後五張主線會換成那個年級的題。");
             $gameMessage.setChoices(["中一", "中二", "中三", "中四", "中五", "中六"], 0, -1);
             $gameMessage.setChoiceCallback(function(n) {
                 $gameVariables.setValue(GRADE_VAR, n + 1);
@@ -167,13 +176,19 @@
         }
         const lesson = lessonAvailable();
         if (!lesson) {
-            $gameMessage.add(blockedReason());
+            $gameMessage.add("四課都上完了。三個技能鍵會留著，離開學堂、換樓層也不會掉。");
+            $gameMessage.add("想把火匕首和火盤對調，現在就可以調。");
+            $gameMessage.setChoices(["調整技能", "先這樣"], 0, 1);
+            $gameMessage.setChoiceCallback(function(n) {
+                if (n === 0) openHotbarChooser();
+            });
             if (interpreter) interpreter.setWaitMode("message");
             return;
         }
         state.step = { lesson: lesson.id, phase: "explain" };
+        $gameMessage.add(lesson.story);
         $gameMessage.add(lesson.what);
-        $gameMessage.add("再按我一次，我就教你學會。");
+        $gameMessage.add("看完這段，我就教你學會，並裝上右邊的技能鍵。");
         if (interpreter) interpreter.setWaitMode("message");
     };
 
@@ -187,23 +202,21 @@
         if (step.phase === "explain") {
             const actor = $gameParty.leader();
             if (actor && !actor.isLearnedSkill(lesson.id)) actor.learnSkill(lesson.id);
-            step.phase = "learned";
-            $gameMessage.add("你學會了" + lesson.name + "。還沒放進快捷欄，按鍵還不會放。");
-            return true;
-        }
-        if (step.phase === "learned") {
-            step.phase = "equip";
-            $gameMessage.add("先把這句話關掉。再按 Tab，或手掣圓形（○）。");
-            $gameMessage.add("先選 " + lesson.key.toUpperCase() + "／" + lesson.pad + "，再選" + lesson.name + "。放進去會留著。");
+            pushHotbar(lesson.slot, lesson.id);
+            if (actor) actor.setMp(actor.mmp);
+            step.phase = "cast";
+            step.ignoreUntil = 0;
+            $gameMessage.add("你學會了" + lesson.name + "，已經裝上第 " + (lesson.slotIndex + 1) + " 個技能鍵。");
+            $gameMessage.add("走到練習假人旁邊，按畫面上的「" + lesson.name + "」。不用按 Tab，也不用按鍵盤。");
             return true;
         }
         return false;
     }
 
     const HOTBAR_SLOTS = [
-        { id: 1791359613814, name: "Skill 1", label: "Q／R1", key: "q" },
-        { id: 1791359681931, name: "Skill 2", label: "C／R2", key: "c" },
-        { id: 1791359696384, name: "Skill 3", label: "F／L1", key: "f" }
+        { id: 1791359613814, name: "Skill 1", label: "第1鍵", key: "q" },
+        { id: 1791359681931, name: "Skill 2", label: "第2鍵", key: "c" },
+        { id: 1791359696384, name: "Skill 3", label: "第3鍵", key: "f" }
     ];
 
     function learnedCombatSkills() {
@@ -257,12 +270,12 @@
             step.phase = "dry";
             const actor = $gameParty.leader();
             if (actor) actor.setMp(0);
-            return lesson.name + "已放進 " + slot.label + "。我先把魔力清空。按 " + lesson.key.toUpperCase() + "，會放不出來。";
+            return lesson.name + "已放進第 " + (HOTBAR_SLOTS.indexOf(slot) + 1) + " 鍵。";
         }
         if (step && step.phase === "equip" && lesson) {
-            return "已放進 " + slot.label + "，會留著。這一課請改放到 " + lesson.key.toUpperCase() + "／" + lesson.pad + "。";
+            return "已放進第 " + (HOTBAR_SLOTS.indexOf(slot) + 1) + " 鍵，會留著。";
         }
-        return ($dataSkills[skillId] ? $dataSkills[skillId].name : "技能") + "已放進 " + slot.label + "。這一格會留著。";
+        return ($dataSkills[skillId] ? $dataSkills[skillId].name : "技能") + "已放進第 " + (HOTBAR_SLOTS.indexOf(slot) + 1) + " 鍵。這一格會留著。";
     }
 
     function openHotbarChooser() {
@@ -272,8 +285,8 @@
             return;
         }
         $gameTemp._mathHotbarSkills = skills.map(function(skill) { return skill.id; });
-        $gameMessage.add("放進哪一格？放好會留著。");
-        $gameMessage.setChoices(["Q／R1", "C／R2", "F／L1", "取消"], 0, 3);
+        $gameMessage.add("放進哪一個技能鍵？放好會留著。");
+        $gameMessage.setChoices(["第1鍵", "第2鍵", "第3鍵", "取消"], 0, 3);
         $gameMessage.setChoiceCallback(function(n) {
             $gameTemp._mathHotbarPick = { step: "slot", n: n };
         });
@@ -325,20 +338,43 @@
     }
 
     function noteCastSuccess() {
+        const name = $gameTemp && $gameTemp._mathCastName;
+        if (!name) return;
         const state = sys();
         const step = state.step;
-        if (!step || step.phase !== "cast") return;
+        if (!step || step.phase !== "cast") {
+            $gameTemp._mathCastName = "";
+            return;
+        }
         if (Graphics.frameCount <= (step.ignoreUntil || 0)) return;
-        const lesson = LESSONS.filter(function(row) { return row.id === step.lesson; })[0];
-        if ($gameTemp._mathCastName !== lesson.cast) return;
+        const lesson = lessonById(step.lesson);
+        if (!lesson || name !== lesson.cast) {
+            $gameTemp._mathCastName = "";
+            return;
+        }
         $gameTemp._mathCastName = "";
-        if (!nearDummy()) return;
+        if (!nearDummy()) {
+            if (!$gameTemp._mathCastFar) {
+                $gameTemp._mathCastFar = true;
+                $gameMessage.add("技能已經放出去了。走到練習假人旁邊，再按一次「" + lesson.name + "」。");
+            }
+            return;
+        }
         if (state.lessons[lesson.id]) return;
         state.lessons[lesson.id] = true;
         state.step = null;
+        $gameTemp._mathCastFar = false;
         $gameParty.gainGold(20);
-        $gameMessage.add(lesson.name + "施放成功。這一課結業，得到 20 金。不能重刷。");
-        if (lesson.id === 2) $gameSwitches.setValue(47, true);
+        $gameMessage.add(lesson.name + "施放成功。這一課完成，得到 20 金。");
+        if (lesson.id === 2) {
+            $gameSwitches.setValue(47, true);
+            $gameSwitches.setValue(48, true);
+            $gameMessage.add("第 1 課完成。村子北邊可以走向下一層。另外三課現在也能上。");
+        } else if (lessonAvailable()) {
+            $gameMessage.add("回數學導師那裡，上下一課。四課都可以這一次上完。");
+        } else {
+            $gameMessage.add("四課都在技能鍵上了。離開學堂之後，換樓層也不會掉。");
+        }
     }
 
     window.MATH_onQuizResult = function(correct) {
@@ -412,11 +448,14 @@
         if (!$gameMap || !$gameMap.events) return 0;
         return $gameMap.events().filter(function(ev) {
             if (!ev || ev._erased || typeof ev.event !== "function") return false;
+            if (ev.isSpawnEvent) return false;
             const data = ev.event();
             if (!data) return false;
             const note = data.note || "";
             if (note.indexOf("<enemy>") < 0) return false;
             if (note.indexOf("<boss>") >= 0 || note.indexOf("<optional>") >= 0) return false;
+            const page = ev.page && ev.page();
+            if (!page) return false;
             if (pageHasComment(ev, "<death>")) return false;
             const hp = storedEnemyHp(ev);
             if (hp != null && hp <= 0) return false;
@@ -543,6 +582,7 @@
             sys().schoolVisit += 1;
             sys().practice = { gold: 0, xp: 0 };
         }
+        if (mapId === 5 && $gameSwitches) $gameSwitches.setValue(50, true);
         restoreSkillSlots();
     };
 
@@ -555,19 +595,29 @@
         }
         respawnIfDead();
         _sceneUpdate.call(this);
-        if ($gameSwitches && $gameSwitches.value(3)) noteCastSuccess();
+        noteCastSuccess();
         advanceSchoolTalk();
         updateBossReadout();
         updateDoorProgress();
+        nudgeBossDoor();
     };
 
     const _doBuy = Scene_Shop.prototype.doBuy;
     Scene_Shop.prototype.doBuy = function(number) {
         const item = this._item;
         _doBuy.call(this, number);
+        if (item && DataManager.isWeapon(item)) {
+            const actor = $gameParty.leader();
+            const current = actor && actor.equips()[0];
+            const now = current && current.params ? current.params[2] : 0;
+            if (actor && item.params && item.params[2] >= now && actor.canEquip(item)) {
+                actor.changeEquip(0, item);
+                $gameMessage.add(item.name + "已裝備。攻擊比原來高。");
+            }
+        }
         if (item && item.id === PACK_ITEM && !$gameSystem._mathToldPack) {
             $gameSystem._mathToldPack = true;
-            $gameMessage.add("帶在身上，按 G 使用。");
+            $gameMessage.add("帶在身上。畫面上的血包鍵會顯示還剩幾個，按一下就用。");
         }
     };
 
@@ -704,7 +754,7 @@
         const scene = SceneManager._scene;
         if (!(scene instanceof Scene_Map) || !scene._spriteset) return;
         const countVar = mainCountVar($gameMap.mapId());
-        const show = !!countVar && $gameMap.mapId() !== 7;
+        const show = !!countVar;
         if (!show) {
             if (doorProgressAlive()) _doorProgress.visible = false;
             return;
@@ -725,20 +775,183 @@
         bitmap.outlineWidth = 4;
         bitmap.outlineColor = "#000000";
         bitmap.textColor = answered >= 3 && left === 0 ? "#b6f2b0" : "#ffffff";
-        const text = answered >= 3 && left === 0
+        let text = answered >= 3 && left === 0
             ? "答對 3/3　北門已開"
             : "答對 " + answered + "/3　還剩 " + left + " 隻";
+        if ($gameMap.mapId() === 7) {
+            text = answered >= 3 ? "答對 3/3　往北走進首領之門" : "答對 " + answered + "/3　首領之門還關著";
+        }
         bitmap.drawText(text, 0, 0, 520, 28, "center");
         _doorProgress.x = (Graphics.boxWidth - 520) / 2;
         _doorProgress.y = 8;
         _doorProgress.visible = true;
     }
 
+    window.MATH_shopGoods = function() {
+        return [
+            [0, PACK_ITEM, 1, 20],
+            [0, 8, 1, 40],
+            [0, 11, 1, 25],
+            [1, LONG_SWORD, 1, 100]
+        ];
+    };
+
     window.MATH_openShop = function() {
-        const goods = [[0, PACK_ITEM, 1, 20]];
-        if ($gameSwitches.value(47)) goods.push([1, LONG_SWORD, 1, 100]);
         SceneManager.push(Scene_Shop);
-        SceneManager.prepareNextScene(goods, false);
+        SceneManager.prepareNextScene(window.MATH_shopGoods(), false);
+    };
+
+    window.MATH_shopTalk = function(interpreter) {
+        const gold = $gameParty.gold();
+        if (!$gameSystem._mathShopStory) {
+            $gameSystem._mathShopStory = true;
+            $gameMessage.add("商店是取捨。血包 20 金回 50。大血包 40 金回 100，一次回得多，可是每一點血比較貴。");
+            $gameMessage.add("魔力藥 25 金回 40，技能才用得到。長劍 100 金，攻擊更高，就要少買幾次藥。");
+            $gameMessage.add("你現在有 " + gold + " 金。泉水已經封了，回血要自己決定買不買。");
+        } else {
+            $gameMessage.add("你現在有 " + gold + " 金。血包 20、大血包 40、魔力藥 25、長劍 100。");
+        }
+        if (interpreter) {
+            interpreter._mathShopAfter = true;
+            interpreter.setWaitMode("message");
+        }
+    };
+
+    window.MATH_leaveVillage = function(interpreter) {
+        const learned = !!sys().lessons[2];
+        if (!learned) {
+            const now = Graphics.frameCount || 0;
+            if ($gameTemp._mathLeaveHint && now - $gameTemp._mathLeaveHint < 90) return;
+            $gameTemp._mathLeaveHint = now;
+            $gameMessage.add("先去學堂。數學導師會把技能裝上右邊的大鍵。");
+            $gameMessage.add("四課可以這一次上完。上完第一課，這裡才通往下一層。");
+            if (interpreter) interpreter.setWaitMode("message");
+            return;
+        }
+        if ($gameSwitches.value(50)) {
+            $gamePlayer.reserveTransfer(5, 9, 23, 2, 0);
+            return;
+        }
+        $gameMessage.add("學堂這一步過了。下一層是環塔林徑。先處理地面的蠍子，牠們是負方向。");
+        if (interpreter) {
+            interpreter._mathLeaveAfter = "map4";
+            interpreter.setWaitMode("message");
+            return;
+        }
+        $gamePlayer.reserveTransfer(4, 16, 20, 8, 0);
+    };
+
+    const _mathWaitMode = Game_Interpreter.prototype.updateWaitMode;
+    Game_Interpreter.prototype.updateWaitMode = function() {
+        const waiting = _mathWaitMode.call(this);
+        if (waiting) return true;
+        if (this._mathShopAfter && $gameMessage && !$gameMessage.isBusy()) {
+            this._mathShopAfter = false;
+            window.MATH_openShop();
+        }
+        if (this._mathLeaveAfter === "map4" && $gameMessage && !$gameMessage.isBusy()) {
+            this._mathLeaveAfter = "";
+            $gamePlayer.reserveTransfer(4, 16, 20, 8, 0);
+        }
+        return false;
+    };
+
+    window.MATH_enterBossArena = function() {
+        const count = Number($gameVariables.value(45)) || 0;
+        if (count < 3 && !$gameSwitches.value(43)) {
+            $gameMessage.add("這道門還關著。塔頂要同時滿足條件：南邊水晶答對 3 題，門才開。");
+            return;
+        }
+        $gameSwitches.setValue(43, true);
+        if (!$gameTemp._mathBossEntered) {
+            $gameTemp._mathBossEntered = true;
+            $gameMessage.add("條件齊了。往北就是天使首領。牠會連放八招，用衝刺躲開。");
+        }
+        $gamePlayer.reserveTransfer(7, 16, 12, 8, 2);
+    };
+
+    function nudgeBossDoor() {
+        if (!$gameMap || $gameMap.mapId() !== 7 || !$gamePlayer || !$gameVariables) return;
+        const count = Number($gameVariables.value(45)) || 0;
+        if (count >= 3) $gameSwitches.setValue(43, true);
+        if (count < 3 && !$gameSwitches.value(43)) return;
+        if ($gamePlayer.isTransferring()) return;
+        if ($gameMap.isEventRunning && $gameMap.isEventRunning()) return;
+        if ($gameMessage && $gameMessage.isBusy()) return;
+        if (Math.abs($gamePlayer.x - 16) > 0.55) return;
+        if ($gamePlayer.y < 13.55 || $gamePlayer.y > 15.15) return;
+        if ($gamePlayer.direction() !== 8) return;
+        $gamePlayer.reserveTransfer(7, 16, 12, 8, 2);
+    }
+
+    window.MATH_slotSkill = function(index) {
+        const slot = HOTBAR_SLOTS[index];
+        if (!slot || !$gameSystem || !$gameSystem._mathSkillSlots) return null;
+        const id = Number($gameSystem._mathSkillSlots[slot.id]) || 0;
+        return id && $dataSkills[id] ? $dataSkills[id] : null;
+    };
+
+    window.MATH_castHotbar = function(index) {
+        if ($gameMessage && $gameMessage.isBusy()) return false;
+        if ($gameMap && $gameMap.isEventRunning && $gameMap.isEventRunning()) return false;
+        if ($gameSwitches && $gameSwitches.value(3)) return false;
+        const slot = HOTBAR_SLOTS[index];
+        const skill = window.MATH_slotSkill(index);
+        const actor = $gameParty.leader();
+        if (!slot || !skill || !actor) {
+            if (!$gameTemp._mathEmptySkillHint) {
+                $gameTemp._mathEmptySkillHint = true;
+                $gameMessage.add("這個技能鍵是空的。去村子的學堂，跟數學導師學。");
+            }
+            return false;
+        }
+        if (!actor.isLearnedSkill(skill.id)) return false;
+        if (actor.mp < skill.mpCost) {
+            const now = Graphics.frameCount;
+            if (!$gameTemp._mathMpHint || now - $gameTemp._mathMpHint > 120) {
+                $gameTemp._mathMpHint = now;
+                $gameMessage.add("魔力不夠，放不出" + skill.name + "。商店有魔力藥。");
+            }
+            return false;
+        }
+        const castName = CAST_NAMES[skill.id] || skill.name;
+        actor.gainMp(-skill.mpCost);
+        $gameVariables.setValue(10, castName);
+        $gameVariables.setValue(15, skill.id === 5 ? "Ice Spell" : "Fire Spell");
+        $gameSwitches.setValue(3, true);
+        return true;
+    };
+
+    window.MATH_packStatus = function() {
+        const large = $dataItems[8];
+        const small = $dataItems[PACK_ITEM];
+        const largeCount = large ? $gameParty.numItems(large) : 0;
+        const smallCount = small ? $gameParty.numItems(small) : 0;
+        if (largeCount > 0) return { name: "大血包", count: largeCount };
+        return { name: "血包", count: smallCount };
+    };
+
+    window.MATH_useHealthPack = function() {
+        if (window.MATH_equipBestHealthPack) window.MATH_equipBestHealthPack();
+        const status = window.MATH_packStatus();
+        const actor = $gameParty.leader();
+        if (!actor || !actor.isAlive()) return false;
+        if (!status.count) {
+            const now = Graphics.frameCount;
+            if (!$gameTemp._mathPackEmpty || now - $gameTemp._mathPackEmpty > 120) {
+                $gameTemp._mathPackEmpty = now;
+                $gameMessage.add("沒有血包了。回村子的商店買。泉水不會再免費補血。");
+            }
+            return false;
+        }
+        if (actor.hp >= actor.mhp) return false;
+        const item = status.name === "大血包" ? $dataItems[8] : $dataItems[PACK_ITEM];
+        if (!item || !actor.canUse(item)) return false;
+        const action = new Game_Action(actor);
+        action.setItem(item.id);
+        action.apply(actor);
+        if (window.MATH_equipBestHealthPack) window.MATH_equipBestHealthPack();
+        return true;
     };
 
     lockSkillSlots();

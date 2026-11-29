@@ -18,5 +18,6 @@ var $plugins =
 {"name":"mathTextQuiz","status":true,"description":"沒有 AIQ 題圖時改出中一文字題","parameters":{}},
 {"name":"MZQuizzer","status":true,"description":"[v1.6.0] Quiz Engine（自選課題；沒有原圖的題用 LaTeX 題卡）","parameters":{"penaltyStateId":"300","quizPromptSubstring":"請看題目圖片","quizMessageLineCount":"2","TsaLockVariableId":"988"}},
 {"name":"quizPictureFit","status":true,"description":"計算題目圖片縮放，避免字被畫面切掉","parameters":{}},
-{"name":"mathProgress","status":true,"description":"學堂、答題獎勳、倒下重生、頭頂血量","parameters":{}}
+{"name":"mathProgress","status":true,"description":"學堂、答題獎勳、倒下重生、頭頂血量","parameters":{}},
+{"name":"mathTouch","status":true,"description":"橫向 iPad 搖桿、攻擊、衝刺、對話、技能鍵和血包數量","parameters":{}}
 ];
