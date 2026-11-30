@@ -48,12 +48,14 @@
     };
 
     const ENTRANCES = {
-        1: [[16, 22], [16, 21], [15, 22]],
-        4: [[16, 20], [16, 21], [15, 20]],
-        5: [[16, 25], [16, 24], [15, 25]],
-        6: [[16, 20], [16, 21], [17, 20]],
-        7: [[16, 22], [16, 21], [15, 22]],
-        69: [[15, 24], [14, 23], [16, 18], [23, 4]]
+        1: [[29, 22], [29, 21], [28, 22]],
+        2: [[8, 11], [8, 10], [7, 11]],
+        4: [[1, 16], [2, 16], [1, 15]],
+        5: [[30, 28], [29, 28], [30, 27]],
+        6: [[2, 13], [3, 13], [2, 14]],
+        7: [[26, 23], [26, 22], [25, 23]],
+        21: [[8, 11], [8, 10], [7, 11]],
+        69: [[22, 5], [21, 5], [14, 20], [21, 16], [20, 15], [17, 12]]
     };
 
     function sys() {
@@ -124,8 +126,8 @@
     }
 
     function nearDummy() {
-        if ($gameMap.mapId() !== 69) return false;
-        return Math.abs($gamePlayer.x - 18) + Math.abs($gamePlayer.y - 16) <= 6;
+        if ($gameMap.mapId() !== 2) return false;
+        return Math.abs($gamePlayer.x - 4) + Math.abs($gamePlayer.y - 4) <= 6;
     }
 
     function pushHotbar(slotName, skillId) {
@@ -145,9 +147,8 @@
 
     function lessonAvailable() {
         const state = sys();
-        for (let i = 0; i < LESSONS.length; i++) {
-            if (!state.lessons[LESSONS[i].id]) return LESSONS[i];
-        }
+        if (!$gameSwitches || !$gameSwitches.value(41)) return null;
+        if (!state.lessons[2]) return LESSONS[0];
         return null;
     }
 
@@ -174,10 +175,15 @@
             if (interpreter) interpreter.setWaitMode("message");
             return;
         }
+        if (!$gameSwitches.value(41)) {
+            $gameMessage.add("現在還不能上課。先把試煉塔這一章走完，經光門把答案代回原式，再回來學第一招。");
+            if (interpreter) interpreter.setWaitMode("message");
+            return;
+        }
         const lesson = lessonAvailable();
         if (!lesson) {
-            $gameMessage.add("四課都上完了。三個技能鍵會留著，離開學堂、換樓層也不會掉。");
-            $gameMessage.add("想把火匕首和火盤對調，現在就可以調。");
+            $gameMessage.add("第一招已經學會了。下一課要等下一章。");
+            $gameMessage.add("想調整技能鍵，現在可以調。");
             $gameMessage.setChoices(["調整技能", "先這樣"], 0, 1);
             $gameMessage.setChoiceCallback(function(n) {
                 if (n === 0) openHotbarChooser();
@@ -369,11 +375,12 @@
         if (lesson.id === 2) {
             $gameSwitches.setValue(47, true);
             $gameSwitches.setValue(48, true);
-            $gameMessage.add("第 1 課完成。村子北邊可以走向下一層。另外三課現在也能上。");
+            $gameMessage.add("第一招已經學會，並裝上技能鍵。離開學堂之後，換樓層也不會掉。");
+            $gameMessage.add("下一課要等下一章。現在可以從村子再出發，或先到商店看看。");
         } else if (lessonAvailable()) {
-            $gameMessage.add("回數學導師那裡，上下一課。四課都可以這一次上完。");
+            $gameMessage.add("回數學導師那裡，上下一課。一次只教一招。");
         } else {
-            $gameMessage.add("四課都在技能鍵上了。離開學堂之後，換樓層也不會掉。");
+            $gameMessage.add("這一招已經在技能鍵上了。離開學堂之後，換樓層也不會掉。下一課要等下一章。");
         }
     }
 
@@ -578,7 +585,7 @@
         const previous = this._mapId;
         _setupMap.call(this, mapId);
         $gameTemp._mathRespawning = false;
-        if (mapId === 69 && previous !== 69) {
+        if ((mapId === 2 || mapId === 69) && previous !== 2 && previous !== 69) {
             sys().schoolVisit += 1;
             sys().practice = { gold: 0, xp: 0 };
         }
@@ -779,7 +786,7 @@
             ? "答對 3/3　北門已開"
             : "答對 " + answered + "/3　還剩 " + left + " 隻";
         if ($gameMap.mapId() === 7) {
-            text = answered >= 3 ? "答對 3/3　往北走進首領之門" : "答對 " + answered + "/3　首領之門還關著";
+            text = answered >= 3 ? "答對 3/3　走進偏東的首領之門" : "答對 " + answered + "/3　首領之門還關著";
         }
         bitmap.drawText(text, 0, 0, 520, 28, "center");
         _doorProgress.x = (Graphics.boxWidth - 520) / 2;
@@ -818,27 +825,17 @@
     };
 
     window.MATH_leaveVillage = function(interpreter) {
-        const learned = !!sys().lessons[2];
-        if (!learned) {
-            const now = Graphics.frameCount || 0;
-            if ($gameTemp._mathLeaveHint && now - $gameTemp._mathLeaveHint < 90) return;
-            $gameTemp._mathLeaveHint = now;
-            $gameMessage.add("先去學堂。數學導師會把技能裝上右邊的大鍵。");
-            $gameMessage.add("四課可以這一次上完。上完第一課，這裡才通往下一層。");
-            if (interpreter) interpreter.setWaitMode("message");
-            return;
-        }
         if ($gameSwitches.value(50)) {
-            $gamePlayer.reserveTransfer(5, 9, 23, 2, 0);
+            $gamePlayer.reserveTransfer(5, 3, 15, 6, 0);
             return;
         }
-        $gameMessage.add("學堂這一步過了。下一層是環塔林徑。先處理地面的蠍子，牠們是負方向。");
+        $gameMessage.add("村子是歇腳的地方。下一層是環塔林徑。從西邊入場，先處理地面的蠍子，牠們是負方向。");
         if (interpreter) {
             interpreter._mathLeaveAfter = "map4";
             interpreter.setWaitMode("message");
             return;
         }
-        $gamePlayer.reserveTransfer(4, 16, 20, 8, 0);
+        $gamePlayer.reserveTransfer(4, 1, 16, 6, 0);
     };
 
     const _mathWaitMode = Game_Interpreter.prototype.updateWaitMode;
@@ -851,7 +848,7 @@
         }
         if (this._mathLeaveAfter === "map4" && $gameMessage && !$gameMessage.isBusy()) {
             this._mathLeaveAfter = "";
-            $gamePlayer.reserveTransfer(4, 16, 20, 8, 0);
+            $gamePlayer.reserveTransfer(4, 1, 16, 6, 0);
         }
         return false;
     };
@@ -867,7 +864,7 @@
             $gameTemp._mathBossEntered = true;
             $gameMessage.add("條件齊了。往北就是天使首領。牠會連放八招，用衝刺躲開。");
         }
-        $gamePlayer.reserveTransfer(7, 16, 12, 8, 2);
+        $gamePlayer.reserveTransfer(7, 22, 12, 8, 2);
     };
 
     function nudgeBossDoor() {
@@ -878,10 +875,10 @@
         if ($gamePlayer.isTransferring()) return;
         if ($gameMap.isEventRunning && $gameMap.isEventRunning()) return;
         if ($gameMessage && $gameMessage.isBusy()) return;
-        if (Math.abs($gamePlayer.x - 16) > 0.55) return;
+        if (Math.abs($gamePlayer.x - 22) > 0.55) return;
         if ($gamePlayer.y < 13.55 || $gamePlayer.y > 15.15) return;
         if ($gamePlayer.direction() !== 8) return;
-        $gamePlayer.reserveTransfer(7, 16, 12, 8, 2);
+        $gamePlayer.reserveTransfer(7, 22, 12, 8, 2);
     }
 
     window.MATH_slotSkill = function(index) {
@@ -901,7 +898,7 @@
         if (!slot || !skill || !actor) {
             if (!$gameTemp._mathEmptySkillHint) {
                 $gameTemp._mathEmptySkillHint = true;
-                $gameMessage.add("這個技能鍵是空的。去村子的學堂，跟數學導師學。");
+                $gameMessage.add("這個技能鍵是空的。走進村子裡的學堂屋子，跟數學導師學。第一招要等試煉塔這一章走完才能學。");
             }
             return false;
         }

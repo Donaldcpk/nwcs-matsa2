@@ -13,3 +13,6 @@ save/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Local design notes and backups stay off git
+/notes/

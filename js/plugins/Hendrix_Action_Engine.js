@@ -5607,7 +5607,15 @@ DataManager.isDatabaseLoaded = function () {
 	});
 	skillNameCache = {};
 	$dataSkills.forEach(skill => {
-		if (skill) skillNameCache[skill.name.toLowerCase()] = skill;
+		if (skill) {
+			skillNameCache[skill.name.toLowerCase()] = skill;
+			const note = skill.note || "";
+			const akaRe = /<aka:\s*([^>]+)>/gi;
+			let akaMatch;
+			while ((akaMatch = akaRe.exec(note))) {
+				skillNameCache[akaMatch[1].trim().toLowerCase()] = skill;
+			}
+		}
 	});
 	stateNameCache = {};
 	$dataStates.forEach(state => {

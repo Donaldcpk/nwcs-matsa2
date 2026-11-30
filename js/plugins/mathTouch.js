@@ -1,16 +1,19 @@
 /*:
  * @target MZ
- * @plugindesc 橫向 iPad 搖桿、攻擊、衝刺、對話、技能鍵和血包數量
+ * @plugindesc 橫向 iPad 虛擬搖桿（不重複 Hendrix 快捷欄按鈕）
  * @author MATH ARPG
  * @help
- * 畫面左下是搖桿。右下是攻擊、衝刺、對話。
- * 三個技能鍵直接施放已裝備的技能。血包鍵會顯示剩餘數量。
- * 對話視窗開著時，右上角的「繼續」會送出確定。
+ * 畫面左下是虛擬搖桿，只負責移動。
+ * 攻擊、技能、血包等沿用 Hendrix 快捷欄原本的細槽，本插件不再建立那些按鈕，
+ * 以免擋住或誤觸原本的點擊區。
+ * 對話或出題時會暫時收起搖桿，避免擋住選項窗。
  */
 (() => {
     "use strict";
 
-    const KEYS = ["up", "down", "left", "right", "u", "space", "ok"];
+    // 160x160，底邊 536；Item 槽頂約 544.6，空隙 8.6px。不覆蓋時限計時器 (8, 8, 280, 52)。
+    const STICK = { x: 24, y: 376, w: 160, h: 160 };
+    const KEYS = ["up", "down", "left", "right"];
     const held = {};
     const latch = {};
     KEYS.forEach(function(key) {
@@ -22,9 +25,13 @@
     let stickPointer = null;
     let touchBlockUntil = 0;
     const pressedButtons = {};
+    const ui = {};
 
     function ensureRoot() {
-        if (root) return root;
+        if (root && document.body.contains(root)) return root;
+        if (root && root.parentNode) root.parentNode.removeChild(root);
+        const leftover = document.getElementById("math-touch");
+        if (leftover && leftover.parentNode) leftover.parentNode.removeChild(leftover);
         root = document.createElement("div");
         root.id = "math-touch";
         root.style.cssText = "position:fixed;left:0;top:0;z-index:40;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;";
@@ -33,55 +40,14 @@
         return root;
     }
 
-    function button(id, label, className) {
-        const el = document.createElement("button");
-        el.type = "button";
-        el.dataset.mathBtn = id;
-        el.className = className || "";
-        el.textContent = label;
-        el.style.cssText = [
-            "position:fixed",
-            "pointer-events:auto",
-            "touch-action:none",
-            "border:3px solid rgba(255,255,255,0.92)",
-            "border-radius:22px",
-            "background:rgba(16,22,32,0.78)",
-            "color:#fff",
-            "font-family:'Microsoft JhengHei','PingFang TC',sans-serif",
-            "font-weight:700",
-            "line-height:1.15",
-            "white-space:pre-line",
-            "text-align:center",
-            "padding:0",
-            "margin:0"
-        ].join(";");
-        root.appendChild(el);
-        return el;
-    }
-
-    const ui = {};
-
     function buildControls() {
         ui.stick = document.createElement("div");
         ui.stick.dataset.mathStick = "1";
-        ui.stick.style.cssText = "position:fixed;pointer-events:auto;touch-action:none;border-radius:50%;background:rgba(255,255,255,0.16);border:3px solid rgba(255,255,255,0.85);";
+        ui.stick.style.cssText = "position:fixed;pointer-events:auto;touch-action:none;border-radius:50%;background:rgba(255,255,255,0.16);border:3px solid rgba(255,255,255,0.85);display:none;";
         ui.knob = document.createElement("div");
-        ui.knob.style.cssText = "position:absolute;border-radius:50%;background:rgba(255,255,255,0.9);";
+        ui.knob.style.cssText = "position:absolute;border-radius:50%;background:rgba(255,255,255,0.9);pointer-events:none;";
         ui.stick.appendChild(ui.knob);
         root.appendChild(ui.stick);
-        ui.attack = button("attack", "攻擊");
-        ui.dash = button("dash", "衝刺");
-        ui.talk = button("talk", "對話");
-        ui.pack = button("pack", "血包\n×0");
-        ui.s1 = button("s0", "技能1");
-        ui.s2 = button("s1", "技能2");
-        ui.s3 = button("s2", "技能3");
-        ui.go = button("go", "繼續");
-        ui.attack.style.background = "rgba(150,48,32,0.88)";
-        ui.dash.style.background = "rgba(140,96,20,0.88)";
-        ui.pack.style.background = "rgba(24,110,64,0.88)";
-        ui.go.style.background = "rgba(20,70,140,0.92)";
-        ui.go.style.display = "none";
     }
 
     function canvasRect() {
@@ -99,7 +65,14 @@
         el.style.top = (rect.top + y * sy) + "px";
         el.style.width = (w * sx) + "px";
         el.style.height = (h * sy) + "px";
-        el.style.fontSize = Math.max(16, Math.round(22 * sx)) + "px";
+    }
+
+    function hideStick() {
+        if (!ui.stick) return;
+        ui.stick.style.display = "none";
+        ui.stick.style.pointerEvents = "none";
+        stickPointer = null;
+        resetKnob();
     }
 
     function layout() {
@@ -107,36 +80,20 @@
         const rect = canvasRect();
         const scene = SceneManager._scene;
         const onMap = scene && scene instanceof Scene_Map && scene.isActive();
-        if (!rect || !onMap) {
-            root.style.display = "none";
+        const busy = !!($gameMessage && $gameMessage.isBusy());
+        if (!rect || !onMap || busy) {
+            if (root) root.style.display = "none";
+            hideStick();
             clearHeld();
             return;
         }
         root.style.display = "block";
         const box = { w: Graphics.boxWidth || 1280, h: Graphics.boxHeight || 720 };
-        const busy = !!($gameMessage && $gameMessage.isBusy());
-        const combat = busy ? "none" : "block";
-        [ui.stick, ui.attack, ui.dash, ui.talk, ui.pack, ui.s1, ui.s2, ui.s3].forEach(function(el) {
-            el.style.display = combat;
-        });
-        ui.go.style.display = busy ? "block" : "none";
-        if (busy) {
-            held.up = held.down = held.left = held.right = held.u = held.space = false;
-            stickPointer = null;
-            resetKnob();
-        }
-        place(ui.stick, box, rect, 24, 430, 250, 250);
+        ui.stick.style.display = "block";
+        ui.stick.style.pointerEvents = "auto";
+        place(ui.stick, box, rect, STICK.x, STICK.y, STICK.w, STICK.h);
         ui.knob.style.width = "40%";
         ui.knob.style.height = "40%";
-        place(ui.s1, box, rect, 820, 300, 130, 120);
-        place(ui.s2, box, rect, 960, 300, 130, 120);
-        place(ui.s3, box, rect, 1100, 300, 150, 120);
-        place(ui.pack, box, rect, 820, 440, 130, 110);
-        place(ui.dash, box, rect, 960, 440, 130, 110);
-        place(ui.talk, box, rect, 1100, 440, 150, 110);
-        place(ui.attack, box, rect, 1088, 560, 162, 140);
-        place(ui.go, box, rect, 1040, 16, 210, 78);
-        refreshLabels();
         if (!stickPointer) resetKnob();
     }
 
@@ -146,29 +103,11 @@
         ui.knob.style.top = "30%";
     }
 
-    function refreshLabels() {
-        if (!$gameParty || !window.MATH_slotSkill || !window.MATH_packStatus) return;
-        [ui.s1, ui.s2, ui.s3].forEach(function(el, index) {
-            const skill = window.MATH_slotSkill(index);
-            el.textContent = skill ? skill.name : "技能" + (index + 1);
-            const actor = $gameParty.leader();
-            const ready = !!(skill && actor && actor.mp >= skill.mpCost);
-            el.style.opacity = skill ? (ready ? "1" : "0.45") : "0.55";
-        });
-        const pack = window.MATH_packStatus();
-        ui.pack.textContent = pack.name + "\n×" + pack.count;
-        ui.pack.style.opacity = pack.count > 0 ? "1" : "0.55";
-    }
-
-    function tap(key) {
-        latch[key] = Math.max(latch[key] || 0, 2);
-        held[key] = true;
-    }
-
     function clearHeld() {
         KEYS.forEach(function(key) { held[key] = false; });
         stickPointer = null;
         Object.keys(pressedButtons).forEach(function(id) { delete pressedButtons[id]; });
+        resetKnob();
     }
 
     function applyDirections(dx, dy, limit) {
@@ -196,30 +135,23 @@
     }
 
     function controlName(target) {
-        const el = target && target.closest ? target.closest("[data-math-btn],[data-math-stick]") : null;
+        const el = target && target.closest ? target.closest("[data-math-stick]") : null;
         if (!el || !root || root.style.display === "none") return "";
+        if (ui.stick && ui.stick.style.display === "none") return "";
+        if (ui.stick && ui.stick.style.pointerEvents === "none") return "";
         if (el.dataset.mathStick) return "stick";
-        return el.dataset.mathBtn || "";
+        return "";
     }
 
     function beginControl(name, id, point) {
+        if (name !== "stick") return;
         pressedButtons[id] = name;
-        if (name === "stick") {
-            stickPointer = id;
-            moveStick(point);
-            return;
-        }
-        if (name === "attack") tap("u");
-        else if (name === "dash") { held.space = true; latch.space = Math.max(latch.space, 2); }
-        else if (name === "talk" || name === "go") tap("ok");
-        else if (name === "pack") { if (window.MATH_useHealthPack) window.MATH_useHealthPack(); }
-        else if (name === "s0" || name === "s1" || name === "s2") {
-            if (window.MATH_castHotbar) window.MATH_castHotbar(Number(name.slice(1)));
-        }
+        stickPointer = id;
+        moveStick(point);
     }
 
     function moveStick(point) {
-        if (!ui.stick) return;
+        if (!ui.stick || ui.stick.style.display === "none") return;
         const rect = ui.stick.getBoundingClientRect();
         const cx = rect.left + rect.width / 2;
         const cy = rect.top + rect.height / 2;
@@ -244,9 +176,6 @@
             held.up = held.down = held.left = held.right = false;
             resetKnob();
         }
-        if (name === "attack") held.u = false;
-        if (name === "dash") held.space = false;
-        if (name === "talk" || name === "go") held.ok = false;
     }
 
     function onDown(e) {
@@ -356,8 +285,13 @@
     const _mapStop = Scene_Map.prototype.stop;
     Scene_Map.prototype.stop = function() {
         if (root) root.style.display = "none";
+        hideStick();
         clearHeld();
         _mapStop.call(this);
+    };
+
+    window.MATH_touchStickActive = function() {
+        return !!(stickPointer || held.up || held.down || held.left || held.right);
     };
 
     const _mapStart = Scene_Map.prototype.start;
