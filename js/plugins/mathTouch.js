@@ -1,31 +1,94 @@
 /*:
  * @target MZ
- * @plugindesc 橫向 iPad 虛擬搖桿（不重複 Hendrix 快捷欄按鈕）
+ * @plugindesc 平板觸控：左半邊浮動搖桿，右邊五顆即時鍵
  * @author MATH ARPG
  * @help
- * 畫面左下是虛擬搖桿，只負責移動。
- * 攻擊、技能、血包等沿用 Hendrix 快捷欄原本的細槽，本插件不再建立那些按鈕，
- * 以免擋住或誤觸原本的點擊區。
- * 對話或出題時會暫時收起搖桿，避免擋住選項窗。
+ * 只在觸控裝置（粗指標）的地圖上出現。
+ * 左手按在畫面左半邊，搖桿就出現在手指附近；放開就收起。
+ * 右邊固定五顆：血包在左下，攻擊是右下最大的一顆，技1在攻擊左邊，技2和技3在上面。
+ * 沒有第六顆。按下的當下就施放，不等放開，也不等計時器。
+ * 攻擊打出和鍵盤 U 一樣的近戰。鍵盤和滑鼠玩法維持原樣。
  */
 (() => {
     "use strict";
 
-    // 160x160，底邊 536；Item 槽頂約 544.6，空隙 8.6px。不覆蓋時限計時器 (8, 8, 280, 52)。
-    const STICK = { x: 24, y: 376, w: 160, h: 160 };
+    const STICK = 160;
     const KEYS = ["up", "down", "left", "right"];
-    const held = {};
-    const latch = {};
-    KEYS.forEach(function(key) {
-        held[key] = false;
-        latch[key] = 0;
-    });
+    const NATIVE_SLOT_IDS = {
+        1791359613814: true,
+        1791359681931: true,
+        1791359696384: true,
+        1791359744603: true,
+        1791359779300: true
+    };
+    // 1280×720 的遊戲座標。全部在右半邊，攻擊最大，沒有第六顆。
+    const BUTTONS = [
+        { id: "item", label: "血包", key: "g", x: 948, y: 512, w: 82, h: 82 },
+        { id: "attack", label: "攻擊", key: "u", attack: true, x: 1148, y: 470, w: 112, h: 112 },
+        { id: "skill1", label: "技1", key: "q", x: 1048, y: 498, w: 86, h: 86 },
+        { id: "skill2", label: "技2", key: "c", x: 1072, y: 372, w: 86, h: 86 },
+        { id: "skill3", label: "技3", key: "f", x: 1174, y: 360, w: 86, h: 86 }
+    ];
+
+    const held = { up: false, down: false, left: false, right: false };
+    const stickOwned = { up: false, down: false, left: false, right: false };
+    const heldKeys = new Set();
+    const edgeKeys = new Set();
+    const buttonPointers = new Map();
 
     let root = null;
+    const ui = { buttons: {} };
     let stickPointer = null;
-    let touchBlockUntil = 0;
-    const pressedButtons = {};
-    const ui = {};
+    let stickCenter = null;
+    let stickVisible = false;
+    let lastPointerIsTouch = false;
+    let lastTouchAt = 0;
+    let inputWrapped = false;
+
+    function boxSize() {
+        return {
+            w: (typeof Graphics !== "undefined" && Graphics.boxWidth) || 1280,
+            h: (typeof Graphics !== "undefined" && Graphics.boxHeight) || 720
+        };
+    }
+
+    function canvasEl() {
+        return document.querySelector("canvas");
+    }
+
+    function canvasRect() {
+        const canvas = canvasEl();
+        if (!canvas || !canvas.getBoundingClientRect) return null;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width < 20 || rect.height < 20) return null;
+        return rect;
+    }
+
+    function onMap() {
+        const scene = typeof SceneManager !== "undefined" ? SceneManager._scene : null;
+        return !!(scene && typeof Scene_Map !== "undefined" && scene instanceof Scene_Map &&
+            scene.isActive && scene.isActive());
+    }
+
+    function busy() {
+        return !!(typeof $gameMessage !== "undefined" && $gameMessage &&
+            $gameMessage.isBusy && $gameMessage.isBusy());
+    }
+
+    function touchHudWanted() {
+        if (typeof window.MATH_touchForce === "boolean") return window.MATH_touchForce;
+        const mq = function(query) {
+            return !!(window.matchMedia && window.matchMedia(query).matches);
+        };
+        if (mq("(pointer: coarse)")) return true;
+        const points = navigator.maxTouchPoints || 0;
+        if (mq("(hover: none)") && points > 0) return true;
+        return false;
+    }
+
+    function controlsActive() {
+        return touchHudWanted() && onMap() && !busy();
+    }
 
     function ensureRoot() {
         if (root && document.body.contains(root)) return root;
@@ -34,31 +97,65 @@
         if (leftover && leftover.parentNode) leftover.parentNode.removeChild(leftover);
         root = document.createElement("div");
         root.id = "math-touch";
-        root.style.cssText = "position:fixed;left:0;top:0;z-index:40;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;";
+        root.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;z-index:40;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;";
         document.body.appendChild(root);
         buildControls();
         return root;
     }
 
+    function makeButton(spec) {
+        const el = document.createElement("button");
+        el.type = "button";
+        el.dataset.mathButton = spec.id;
+        el.setAttribute("aria-label", spec.label);
+        el.style.cssText = [
+            "position:fixed",
+            "pointer-events:auto",
+            "touch-action:none",
+            "border-radius:50%",
+            "border:3px solid rgba(255,255,255,0.92)",
+            "color:#fff",
+            "font-weight:700",
+            "text-shadow:0 2px 4px rgba(0,0,0,0.8)",
+            "box-shadow:0 6px 16px rgba(0,0,0,0.35)",
+            "padding:0",
+            "line-height:1.1",
+            "display:none"
+        ].join(";");
+        el.style.background = spec.attack ? "rgba(196,64,48,0.82)" : "rgba(20,24,32,0.55)";
+        el.style.fontSize = spec.attack ? "22px" : "18px";
+        const name = document.createElement("div");
+        name.dataset.mathLabel = spec.id;
+        name.textContent = spec.label;
+        name.style.pointerEvents = "none";
+        el.appendChild(name);
+        if (spec.id === "item") {
+            const qty = document.createElement("div");
+            qty.dataset.mathQty = "item";
+            qty.style.cssText = "position:absolute;right:6px;bottom:4px;font-size:14px;pointer-events:none;";
+            qty.textContent = "";
+            el.appendChild(qty);
+        }
+        return el;
+    }
+
     function buildControls() {
         ui.stick = document.createElement("div");
         ui.stick.dataset.mathStick = "1";
-        ui.stick.style.cssText = "position:fixed;pointer-events:auto;touch-action:none;border-radius:50%;background:rgba(255,255,255,0.16);border:3px solid rgba(255,255,255,0.85);display:none;";
+        ui.stick.style.cssText = "position:fixed;pointer-events:none;touch-action:none;border-radius:50%;background:rgba(255,255,255,0.16);border:3px solid rgba(255,255,255,0.85);display:none;box-sizing:border-box;";
         ui.knob = document.createElement("div");
-        ui.knob.style.cssText = "position:absolute;border-radius:50%;background:rgba(255,255,255,0.9);pointer-events:none;";
+        ui.knob.style.cssText = "position:absolute;width:40%;height:40%;left:30%;top:30%;border-radius:50%;background:rgba(255,255,255,0.92);pointer-events:none;";
         ui.stick.appendChild(ui.knob);
         root.appendChild(ui.stick);
+        BUTTONS.forEach(function(spec) {
+            const el = makeButton(spec);
+            ui.buttons[spec.id] = el;
+            root.appendChild(el);
+        });
     }
 
-    function canvasRect() {
-        const canvas = document.querySelector("canvas");
-        if (!canvas) return null;
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width < 20 || rect.height < 20) return null;
-        return rect;
-    }
-
-    function place(el, box, rect, x, y, w, h) {
+    function place(el, rect, x, y, w, h) {
+        const box = boxSize();
         const sx = rect.width / box.w;
         const sy = rect.height / box.h;
         el.style.left = (rect.left + x * sx) + "px";
@@ -67,96 +164,133 @@
         el.style.height = (h * sy) + "px";
     }
 
-    function hideStick() {
-        if (!ui.stick) return;
-        ui.stick.style.display = "none";
-        ui.stick.style.pointerEvents = "none";
-        stickPointer = null;
-        resetKnob();
-    }
-
-    function layout() {
-        if (!root) return;
-        const rect = canvasRect();
-        const scene = SceneManager._scene;
-        const onMap = scene && scene instanceof Scene_Map && scene.isActive();
-        const busy = !!($gameMessage && $gameMessage.isBusy());
-        if (!rect || !onMap || busy) {
-            if (root) root.style.display = "none";
-            hideStick();
-            clearHeld();
-            return;
-        }
-        root.style.display = "block";
-        const box = { w: Graphics.boxWidth || 1280, h: Graphics.boxHeight || 720 };
-        ui.stick.style.display = "block";
-        ui.stick.style.pointerEvents = "auto";
-        place(ui.stick, box, rect, STICK.x, STICK.y, STICK.w, STICK.h);
-        ui.knob.style.width = "40%";
-        ui.knob.style.height = "40%";
-        if (!stickPointer) resetKnob();
-    }
-
     function resetKnob() {
         if (!ui.knob) return;
         ui.knob.style.left = "30%";
         ui.knob.style.top = "30%";
     }
 
-    function clearHeld() {
-        KEYS.forEach(function(key) { held[key] = false; });
+    function hideStick() {
         stickPointer = null;
-        Object.keys(pressedButtons).forEach(function(id) { delete pressedButtons[id]; });
+        stickVisible = false;
+        stickCenter = null;
+        KEYS.forEach(function(key) { held[key] = false; });
+        if (ui.stick) ui.stick.style.display = "none";
         resetKnob();
     }
 
-    function applyDirections(dx, dy, limit) {
-        const dead = limit * 0.28;
-        held.left = dx < -dead;
-        held.right = dx > dead;
-        held.up = dy < -dead;
-        held.down = dy > dead;
+    function hideButtons() {
+        BUTTONS.forEach(function(spec) {
+            const el = ui.buttons[spec.id];
+            if (el) el.style.display = "none";
+        });
     }
 
-    function pointerId(e) {
-        if (e.changedTouches && e.changedTouches[0]) return "t" + e.changedTouches[0].identifier;
-        if (e.touches && e.touches[0] && e.type === "touchstart") return "t" + e.touches[0].identifier;
-        return "mouse";
-    }
-
-    function pointOf(e) {
-        if (e.changedTouches && e.changedTouches[0]) {
-            return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY, id: "t" + e.changedTouches[0].identifier };
+    function packCount() {
+        try {
+            if (typeof $gameParty === "undefined" || !$gameParty || typeof $dataItems === "undefined") return "";
+            const small = $dataItems[7];
+            const large = $dataItems[8];
+            let n = 0;
+            if (small) n += $gameParty.numItems(small) || 0;
+            if (large) n += $gameParty.numItems(large) || 0;
+            return String(n);
+        } catch (e) {
+            return "";
         }
-        if (e.touches && e.touches.length) {
-            return { x: e.touches[0].clientX, y: e.touches[0].clientY, id: "t" + e.touches[0].identifier };
+    }
+
+    function showStickAt(gameX, gameY, rect) {
+        const box = boxSize();
+        const half = STICK / 2;
+        const x = Math.max(half, Math.min(gameX, box.w * 0.5 - half));
+        const y = Math.max(half, Math.min(gameY, box.h - half));
+        stickCenter = { x: x, y: y };
+        stickVisible = true;
+        ui.stick.style.display = "block";
+        place(ui.stick, rect, x - half, y - half, STICK, STICK);
+        resetKnob();
+        KEYS.forEach(function(key) { held[key] = false; });
+    }
+
+    function layout() {
+        ensureRoot();
+        const rect = canvasRect();
+        const active = controlsActive() && !!rect;
+        if (!active) {
+            if (root) root.style.display = "none";
+            hideStick();
+            hideButtons();
+            buttonPointers.clear();
+            heldKeys.clear();
+            return;
         }
-        return { x: e.clientX, y: e.clientY, id: "mouse" };
+        root.style.display = "block";
+        BUTTONS.forEach(function(spec) {
+            const el = ui.buttons[spec.id];
+            el.style.display = "block";
+            place(el, rect, spec.x, spec.y, spec.w, spec.h);
+            const pressed = Array.from(buttonPointers.values()).indexOf(spec.id) >= 0;
+            el.style.transform = pressed ? "scale(0.94)" : "none";
+        });
+        const qty = root.querySelector("[data-math-qty='item']");
+        if (qty) qty.textContent = packCount();
+        if (stickVisible && stickCenter && stickPointer) {
+            place(ui.stick, rect, stickCenter.x - STICK / 2, stickCenter.y - STICK / 2, STICK, STICK);
+        } else if (!stickPointer) {
+            hideStick();
+        }
     }
 
-    function controlName(target) {
-        const el = target && target.closest ? target.closest("[data-math-stick]") : null;
-        if (!el || !root || root.style.display === "none") return "";
-        if (ui.stick && ui.stick.style.display === "none") return "";
-        if (ui.stick && ui.stick.style.pointerEvents === "none") return "";
-        if (el.dataset.mathStick) return "stick";
-        return "";
+    function clientToGame(clientX, clientY) {
+        const rect = canvasRect();
+        const box = boxSize();
+        if (!rect) return { x: clientX, y: clientY };
+        return {
+            x: (clientX - rect.left) * box.w / rect.width,
+            y: (clientY - rect.top) * box.h / rect.height
+        };
     }
 
-    function beginControl(name, id, point) {
-        if (name !== "stick") return;
-        pressedButtons[id] = name;
-        stickPointer = id;
-        moveStick(point);
+    function hitButton(game) {
+        for (let i = BUTTONS.length - 1; i >= 0; i--) {
+            const spec = BUTTONS[i];
+            if (game.x >= spec.x && game.x <= spec.x + spec.w &&
+                game.y >= spec.y && game.y <= spec.y + spec.h) {
+                return spec;
+            }
+        }
+        return null;
     }
 
-    function moveStick(point) {
-        if (!ui.stick || ui.stick.style.display === "none") return;
+    function buttonById(id) {
+        for (let i = 0; i < BUTTONS.length; i++) {
+            if (BUTTONS[i].id === id) return BUTTONS[i];
+        }
+        return null;
+    }
+
+    function pressButton(spec) {
+        if (!heldKeys.has(spec.key)) edgeKeys.add(spec.key);
+        heldKeys.add(spec.key);
+    }
+
+    function releaseButton(spec) {
+        if (!spec) return;
+        let still = false;
+        buttonPointers.forEach(function(id) {
+            if (id === spec.id) still = true;
+        });
+        if (!still) heldKeys.delete(spec.key);
+    }
+
+    function moveStick(clientX, clientY) {
+        if (!stickVisible || !ui.stick || !stickCenter) return;
         const rect = ui.stick.getBoundingClientRect();
         const cx = rect.left + rect.width / 2;
         const cy = rect.top + rect.height / 2;
-        let dx = point.x - cx;
-        let dy = point.y - cy;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
         const limit = rect.width * 0.32;
         const dist = Math.sqrt(dx * dx + dy * dy) || 1;
         if (dist > limit) {
@@ -165,84 +299,148 @@
         }
         ui.knob.style.left = (((rect.width / 2 + dx) / rect.width) * 100 - 20) + "%";
         ui.knob.style.top = (((rect.height / 2 + dy) / rect.height) * 100 - 20) + "%";
-        applyDirections(dx, dy, limit);
+        const dead = limit * 0.28;
+        held.left = dx < -dead;
+        held.right = dx > dead;
+        held.up = dy < -dead;
+        held.down = dy > dead;
     }
 
-    function endControl(id) {
-        const name = pressedButtons[id];
-        delete pressedButtons[id];
-        if (name === "stick" || stickPointer === id) {
-            stickPointer = null;
-            held.up = held.down = held.left = held.right = false;
-            resetKnob();
-        }
+    function eachDisplay(node, fn, seen) {
+        if (!node || seen.has(node)) return;
+        seen.add(node);
+        fn(node);
+        const kids = node.children;
+        if (!kids || !kids.length) return;
+        for (let i = 0; i < kids.length; i++) eachDisplay(kids[i], fn, seen);
     }
 
-    function onDown(e) {
-        const name = controlName(e.target);
-        if (!name) return;
-        if (e.type === "mousedown" && Date.now() < touchBlockUntil) {
-            e.preventDefault();
-            e.stopPropagation();
+    function syncNativeSlots(hide) {
+        const scene = typeof SceneManager !== "undefined" ? SceneManager._scene : null;
+        if (!scene) return;
+        const found = [];
+        eachDisplay(scene, function(node) {
+            if (node && node._elId && NATIVE_SLOT_IDS[node._elId]) found.push(node);
+        }, new Set());
+        found.forEach(function(sprite) {
+            if (hide) {
+                if (!sprite._mathTouchHid) {
+                    sprite._mathTouchWasVisible = sprite.visible !== false;
+                    sprite._mathTouchHid = true;
+                }
+                sprite.visible = false;
+            } else if (sprite._mathTouchHid) {
+                sprite.visible = sprite._mathTouchWasVisible !== false;
+                sprite._mathTouchHid = false;
+            }
+        });
+    }
+
+    function markTouch() {
+        lastPointerIsTouch = true;
+        lastTouchAt = Date.now();
+    }
+
+    function markMouse() {
+        if (Date.now() - lastTouchAt < 40) return;
+        lastPointerIsTouch = false;
+    }
+
+    function beginTouch(touch, event) {
+        if (!controlsActive()) return;
+        markTouch();
+        const game = clientToGame(touch.clientX, touch.clientY);
+        const spec = hitButton(game);
+        const rect = canvasRect();
+        if (!rect) return;
+        if (spec) {
+            event.preventDefault();
+            event.stopPropagation();
+            buttonPointers.set(touch.identifier, spec.id);
+            pressButton(spec);
+            layout();
             return;
         }
-        e.preventDefault();
-        e.stopPropagation();
-        const point = pointOf(e);
-        beginControl(name, point.id, point);
+        const box = boxSize();
+        if (game.x >= box.w * 0.5) return;
+        if (stickPointer !== null) return;
+        event.preventDefault();
+        stickPointer = touch.identifier;
+        showStickAt(game.x, game.y, rect);
     }
 
-    function onMove(e) {
-        if (!stickPointer) return;
-        let point = null;
-        if (e.touches) {
-            for (let i = 0; i < e.touches.length; i++) {
-                if ("t" + e.touches[i].identifier === stickPointer) {
-                    point = { x: e.touches[i].clientX, y: e.touches[i].clientY };
-                }
+    function onTouchStart(event) {
+        if (touchHudWanted()) markTouch();
+        if (!event.changedTouches) return;
+        for (let i = 0; i < event.changedTouches.length; i++) {
+            beginTouch(event.changedTouches[i], event);
+        }
+    }
+
+    function onTouchMove(event) {
+        if (stickPointer === null || !event.touches) return;
+        for (let i = 0; i < event.touches.length; i++) {
+            const touch = event.touches[i];
+            if (touch.identifier === stickPointer) {
+                event.preventDefault();
+                moveStick(touch.clientX, touch.clientY);
             }
-        } else if (stickPointer === "mouse") {
-            point = { x: e.clientX, y: e.clientY };
-        }
-        if (!point) return;
-        e.preventDefault();
-        e.stopPropagation();
-        moveStick(point);
-    }
-
-    function onUp(e) {
-        if (e.changedTouches) {
-            for (let i = 0; i < e.changedTouches.length; i++) endControl("t" + e.changedTouches[i].identifier);
-        } else {
-            endControl("mouse");
-        }
-        const name = controlName(e.target);
-        if (name) {
-            e.preventDefault();
-            e.stopPropagation();
         }
     }
 
-    document.addEventListener("touchstart", function(e) {
-        touchBlockUntil = Date.now() + 500;
-        onDown(e);
-    }, true);
-    document.addEventListener("touchmove", onMove, true);
-    document.addEventListener("touchend", function(e) {
-        touchBlockUntil = Date.now() + 400;
-        onUp(e);
-    }, true);
-    document.addEventListener("touchcancel", onUp, true);
-    document.addEventListener("mousedown", onDown, true);
-    document.addEventListener("mousemove", onMove, true);
-    document.addEventListener("mouseup", onUp, true);
+    function onTouchEnd(event) {
+        if (!event.changedTouches) return;
+        for (let i = 0; i < event.changedTouches.length; i++) {
+            const touch = event.changedTouches[i];
+            if (touch.identifier === stickPointer) hideStick();
+            if (buttonPointers.has(touch.identifier)) {
+                const id = buttonPointers.get(touch.identifier);
+                buttonPointers.delete(touch.identifier);
+                releaseButton(buttonById(id));
+                if (controlsActive()) layout();
+            }
+        }
+    }
 
-    function stripTouchClick(name) {
+    function onPointerDown(event) {
+        if (!event || event.pointerType === "touch") return;
+        markMouse();
+        if (!controlsActive() || event.button !== 0) return;
+        const game = clientToGame(event.clientX, event.clientY);
+        const spec = hitButton(game);
+        if (!spec) return;
+        event.preventDefault();
+        event.stopPropagation();
+        buttonPointers.set("m" + event.pointerId, spec.id);
+        pressButton(spec);
+        layout();
+    }
+
+    function onPointerUp(event) {
+        if (!event || event.pointerType === "touch") return;
+        const token = "m" + event.pointerId;
+        if (!buttonPointers.has(token)) return;
+        const id = buttonPointers.get(token);
+        buttonPointers.delete(token);
+        releaseButton(buttonById(id));
+        if (controlsActive()) layout();
+    }
+
+    window.addEventListener("touchstart", onTouchStart, true);
+    window.addEventListener("touchmove", onTouchMove, true);
+    window.addEventListener("touchend", onTouchEnd, true);
+    window.addEventListener("touchcancel", onTouchEnd, true);
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("pointerup", onPointerUp, true);
+    window.addEventListener("pointercancel", onPointerUp, true);
+
+    function shouldStripTouchAttack(name) {
         const key = String(name || "").toLowerCase();
-        return (key === "u" || key === "leftclick") && Date.now() < touchBlockUntil;
+        return touchHudWanted() && lastPointerIsTouch && (key === "u" || key === "leftclick");
     }
 
-    function withoutTouchClick(fn) {
+    function withoutTouch(fn) {
+        if (typeof TouchInput === "undefined") return fn();
         const pressed = TouchInput.isPressed;
         const triggered = TouchInput.isTriggered;
         TouchInput.isPressed = function() { return false; };
@@ -254,25 +452,56 @@
         }
     }
 
-    const _isPressed = Input.isPressed;
-    Input.isPressed = function(name) {
-        if (stripTouchClick(name)) return withoutTouchClick(() => _isPressed.call(this, name));
-        return _isPressed.call(this, name);
-    };
-    const _isTriggered = Input.isTriggered;
-    Input.isTriggered = function(name) {
-        if (stripTouchClick(name)) return withoutTouchClick(() => _isTriggered.call(this, name));
-        return _isTriggered.call(this, name);
-    };
+    function wrapInput() {
+        if (inputWrapped || typeof Input === "undefined" || !Input.isPressed || !Input.isTriggered) return;
+        inputWrapped = true;
+        const prevPressed = Input.isPressed;
+        const prevTriggered = Input.isTriggered;
+        Input.isPressed = function(name) {
+            const key = String(name || "").toLowerCase();
+            if (heldKeys.has(key)) return true;
+            if (shouldStripTouchAttack(key)) return withoutTouch(function() { return prevPressed.call(Input, name); });
+            return prevPressed.call(Input, name);
+        };
+        Input.isTriggered = function(name) {
+            const key = String(name || "").toLowerCase();
+            if (edgeKeys.has(key)) return true;
+            if (shouldStripTouchAttack(key)) return withoutTouch(function() { return prevTriggered.call(Input, name); });
+            return prevTriggered.call(Input, name);
+        };
+    }
+
+    function applyStickToInput() {
+        if (typeof Input === "undefined" || !Input._currentState) return;
+        KEYS.forEach(function(key) {
+            if (stickPointer !== null) {
+                Input._currentState[key] = !!held[key];
+                stickOwned[key] = true;
+            } else if (stickOwned[key]) {
+                Input._currentState[key] = false;
+                stickOwned[key] = false;
+            }
+        });
+    }
+
+    function consumeEdges() {
+        edgeKeys.clear();
+    }
+
+    wrapInput();
 
     const _updateInput = SceneManager.updateInputData;
     SceneManager.updateInputData = function() {
-        KEYS.forEach(function(key) {
-            const down = !!held[key] || latch[key] > 0;
-            Input._currentState[key] = down;
-            if (latch[key] > 0) latch[key] -= 1;
-        });
+        wrapInput();
+        applyStickToInput();
         _updateInput.call(this);
+    };
+
+    const _updateScene = SceneManager.updateScene;
+    SceneManager.updateScene = function() {
+        _updateScene.call(this);
+        syncNativeSlots(controlsActive());
+        consumeEdges();
     };
 
     const _mapUpdate = Scene_Map.prototype.update;
@@ -284,20 +513,61 @@
 
     const _mapStop = Scene_Map.prototype.stop;
     Scene_Map.prototype.stop = function() {
-        if (root) root.style.display = "none";
         hideStick();
-        clearHeld();
+        hideButtons();
+        heldKeys.clear();
+        edgeKeys.clear();
+        buttonPointers.clear();
+        if (root) root.style.display = "none";
+        syncNativeSlots(false);
         _mapStop.call(this);
     };
 
+    function pointIn(px, py, rect, pad) {
+        const extra = pad || 0;
+        return px >= rect.x - extra && py >= rect.y - extra &&
+            px <= rect.x + rect.w + extra && py <= rect.y + rect.h + extra;
+    }
+
     window.MATH_touchStickActive = function() {
-        return !!(stickPointer || held.up || held.down || held.left || held.right);
+        return !!(stickPointer !== null || held.up || held.down || held.left || held.right);
     };
 
-    const _mapStart = Scene_Map.prototype.start;
-    Scene_Map.prototype.start = function() {
-        _mapStart.call(this);
-        ensureRoot();
-        layout();
+    window.MATH_touchCovers = function(px, py) {
+        if (!controlsActive()) return false;
+        for (let i = 0; i < BUTTONS.length; i++) {
+            if (pointIn(px, py, BUTTONS[i], 8)) return true;
+        }
+        if (stickVisible && stickCenter) {
+            return pointIn(px, py, {
+                x: stickCenter.x - STICK / 2,
+                y: stickCenter.y - STICK / 2,
+                w: STICK,
+                h: STICK
+            }, 0);
+        }
+        return false;
+    };
+
+    window.MATH_touchDebug = function() {
+        const nodes = root ? root.querySelectorAll("[data-math-button]") : [];
+        const shown = [];
+        for (let i = 0; i < nodes.length; i++) {
+            if (nodes[i].style.display !== "none") shown.push(nodes[i].dataset.mathButton);
+        }
+        return {
+            wanted: touchHudWanted(),
+            active: controlsActive(),
+            buttons: BUTTONS.map(function(spec) { return { id: spec.id, x: spec.x, y: spec.y, w: spec.w, h: spec.h, key: spec.key }; }),
+            shown: shown,
+            stick: {
+                visible: !!(ui.stick && ui.stick.style.display !== "none" && stickVisible),
+                x: stickCenter ? stickCenter.x : null,
+                y: stickCenter ? stickCenter.y : null
+            },
+            heldDirs: { up: held.up, down: held.down, left: held.left, right: held.right },
+            edges: Array.from(edgeKeys),
+            heldKeys: Array.from(heldKeys)
+        };
     };
 })();

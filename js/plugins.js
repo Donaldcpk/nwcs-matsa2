@@ -329,7 +329,7 @@ var $plugins =
   {
     "name": "mathTouch",
     "status": true,
-    "description": "橫向 iPad 搖桿、攻擊、衝刺、對話、技能鍵和血包數量",
+    "description": "平板觸控：左半邊浮動搖桿，右邊五顆即時鍵",
     "parameters": {}
   },
   {
