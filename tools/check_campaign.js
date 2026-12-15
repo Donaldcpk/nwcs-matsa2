@@ -65,7 +65,18 @@ const ce = fs.readFileSync(path.join(root, "data/CommonEvents.json"), "utf8");
 check("攻擊認中文劍", ce.includes('[\\"劍\\",\\"Sword\\"].includes(equippedWpn(\\"type\\"))'));
 check("攻擊不再只認英文 Sword", !ce.includes('equippedWpn(\\"type\\") == \\"Sword\\"'));
 check("槍用武器名稱", ce.includes('equippedWpn(\\"name\\") == \\"Gun\\"'));
-check("外掛有文字題", fs.readFileSync(path.join(root, "js/plugins.js"), "utf8").includes('"name":"mathTextQuiz"'));
+check("外掛有文字題", /"name"\s*:\s*"mathTextQuiz"/.test(fs.readFileSync(path.join(root, "js/plugins.js"), "utf8")));
+const touchList = fs.readFileSync(path.join(root, "js/plugins.js"), "utf8");
+const touchPlugin = fs.readFileSync(path.join(root, "js/plugins/mathTouch.js"), "utf8");
+check("有 iPad 觸控外掛", /"name"\s*:\s*"mathTouch"/.test(touchList) && /"name"\s*:\s*"mathTouchAim"/.test(touchList));
+check("觸控是浮動搖桿和五顆即時鍵",
+    touchPlugin.includes('label: "血包"') &&
+    touchPlugin.includes('label: "攻擊"') &&
+    touchPlugin.includes('key: "u"') &&
+    touchPlugin.includes('key: "q"') &&
+    touchPlugin.includes('key: "g"') &&
+    touchPlugin.includes("MATH_touchCovers") &&
+    !/touchBlockUntil|STICK\s*=\s*\{\s*x:\s*24/.test(touchPlugin));
 
 const ctx = { window: {} };
 vm.createContext(ctx);
@@ -335,8 +346,6 @@ check("首領之門自己會看答題數", maps[7].events.find(function(ev) { re
 
 check("學堂不再用進村次數鎖課", progress.indexOf("schoolVisit >= 2") < 0 && progress.indexOf("schoolVisit >= 3") < 0);
 check("泉水不再回血", !fs.readFileSync(path.join(root, "js/plugins/hpSupport.js"), "utf8").includes("actor.gainHp(heal)"));
-check("有 iPad 觸控外掛", fs.readFileSync(path.join(root, "js/plugins.js"), "utf8").includes('"name":"mathTouch"'));
-check("觸控會施放技能並顯示血包", fs.readFileSync(path.join(root, "js/plugins/mathTouch.js"), "utf8").includes("MATH_castHotbar") && fs.readFileSync(path.join(root, "js/plugins/mathTouch.js"), "utf8").includes("MATH_packStatus"));
 
 const storyNeed = ["slope", "signed", "algebra", "growth", "constraints", "tools", "shop", "academy", "optimize", "recheck"];
 const storyFound = new Set();

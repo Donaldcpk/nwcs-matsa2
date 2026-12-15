@@ -10,6 +10,7 @@
  * 最後指針是觸控，或 mathTouch 搖桿正在用，彈道與轉向跟角色面向。
  * 前方約 8 格內若有 <enemy>，會輕鎖最近的一個。
  * 桌面滑鼠仍跟游標。點鄰近行動鍵事件可對話，不改地圖事件。
+ * 搖桿和右邊五顆鍵的位置問 mathTouch，不再用釘死的左下角方塊。
  */
 (() => {
     "use strict";
@@ -17,14 +18,6 @@
     const FRONT_RANGE = 8;
     const FACE_DX = [0, -1, 0, 1, -1, 0, 1, -1, 0, 1];
     const FACE_DY = [0, 1, 1, 1, 0, 0, 0, -1, -1, -1];
-    const STICK = { x: 24, y: 376, w: 160, h: 160 };
-    const SLOTS = [
-        { x: 999.3, y: 606.3, w: 84.2, h: 82.8 },
-        { x: 1082.1, y: 607.7, w: 84.2, h: 82.8 },
-        { x: 1166.3, y: 606.3, w: 84.2, h: 82.8 },
-        { x: 115.1, y: 606.3, w: 84.2, h: 82.8 },
-        { x: 43.5, y: 544.6, w: 84.2, h: 82.8 }
-    ];
 
     let lastPointerTouch = false;
     let lastTouchAt = 0;
@@ -187,19 +180,8 @@
         return ready;
     };
 
-    function pointInBox(px, py, box) {
-        return px >= box.x && py >= box.y && px <= box.x + box.w && py <= box.y + box.h;
-    }
-
     function hudBlocksTalk(px, py) {
-        if (pointInBox(px, py, STICK)) return true;
-        for (let i = 0; i < SLOTS.length; i++) {
-            const slot = SLOTS[i];
-            const pad = 6;
-            if (pointInBox(px, py, { x: slot.x - pad, y: slot.y - pad, w: slot.w + pad * 2, h: slot.h + pad * 2 })) {
-                return true;
-            }
-        }
+        if (typeof window.MATH_touchCovers === "function" && window.MATH_touchCovers(px, py)) return true;
         const scene = SceneManager._scene;
         if (scene && scene._menuButton && scene._menuButton.visible) {
             const btn = scene._menuButton;
