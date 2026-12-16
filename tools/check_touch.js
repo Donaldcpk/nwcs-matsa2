@@ -44,6 +44,9 @@ Scene_Map.prototype.isStarted = function() { return true; };
 Scene_Map.prototype.update = function() { this._baseUpdates = (this._baseUpdates || 0) + 1; };
 Scene_Map.prototype.stop = function() {};
 Scene_Map.prototype.start = function() {};
+Scene_Map.prototype.isMenuCalled = function() {
+    return !!(window.TouchInput && TouchInput.isCancelled && TouchInput.isCancelled());
+};
 window.Scene_Map = Scene_Map;
 window.Graphics = { boxWidth: 1280, boxHeight: 720, width: 1280, height: 720 };
 window.SceneManager = {
@@ -73,7 +76,8 @@ window.TouchInput = {
     x: 0,
     y: 0,
     isTriggered() { return this._triggered; },
-    isPressed() { return this._pressed; }
+    isPressed() { return this._pressed; },
+    isCancelled() { return !!this._cancelled; }
 };
 window.$gameMessage = { isBusy() { return !!window.__busy; } };
 window.$gameMap = null;
@@ -170,6 +174,23 @@ async function main() {
         const attack = shown.buttons.filter(function(b) { return b.id === "attack"; })[0];
         const skills = shown.buttons.filter(function(b) { return b.id.indexOf("skill") === 0; });
         check("攻擊鍵比技能鍵大", attack.w > skills[0].w, attack.w + " vs " + skills[0].w);
+        const lowest = Math.max.apply(null, shown.buttons.map(function(b) { return b.y + b.h; }));
+        const highest = Math.min.apply(null, shown.buttons.map(function(b) { return b.y; }));
+        check("五顆都再往下，而且還在 720 裡面", highest >= 400 && lowest <= 700, "y " + highest + ".." + lowest);
+        const look = await page.evaluate(function() {
+            const attackEl = document.querySelector("[data-math-button='attack']");
+            const style = window.getComputedStyle(attackEl);
+            return { bg: attackEl.style.background, color: style.color, border: attackEl.style.borderTopColor || style.borderColor };
+        });
+        check("攻擊圓和文字都比較透", look.bg.indexOf("0.28") >= 0 && look.color.indexOf("0.5") >= 0, JSON.stringify(look));
+
+        await page.evaluate(function() {
+            TouchInput._cancelled = true;
+            window.__menuCalled = Scene_Map.prototype.isMenuCalled.call(SceneManager._scene);
+            TouchInput._cancelled = false;
+        });
+        const menuBlocked = await page.evaluate(function() { return window.__menuCalled; });
+        check("第二指的取消不會打開系統選單", menuBlocked === false);
 
         const before = await page.evaluate(function() { return window.__timeouts; });
         await touch(session, "touchStart", 200, 400);

@@ -5,9 +5,10 @@
  * @help
  * 只在觸控裝置（粗指標）的地圖上出現。
  * 左手按在畫面左半邊，搖桿就出現在手指附近；放開就收起。
- * 右邊固定五顆：血包在左下，攻擊是右下最大的一顆，技1在攻擊左邊，技2和技3在上面。
- * 沒有第六顆。按下的當下就施放，不等放開，也不等計時器。
- * 攻擊打出和鍵盤 U 一樣的近戰。鍵盤和滑鼠玩法維持原樣。
+ * 右邊固定五顆：血包、普通攻擊、技1、技2、技3。沒有第六顆。
+ * 五顆比以前更靠下，圓框和文字都比較透，地圖可以透出來。
+ * 按下的當下就施放。按住普通攻擊時，U 會一直按著，和按住鍵盤 U 一樣連續揮劍。
+ * 搖桿加上另一指點在五顆鍵以外，不再打開系統選單。鍵盤和滑鼠玩法維持原樣。
  */
 (() => {
     "use strict";
@@ -22,12 +23,14 @@
         1791359779300: true
     };
     // 1280×720 的遊戲座標。全部在右半邊，攻擊最大，沒有第六顆。
+    // 比上一版再往下 48 個遊戲像素。720 高的畫面裡，最下面一顆底邊仍留在畫面內。
+    const BUTTON_DROP = 48;
     const BUTTONS = [
-        { id: "item", label: "血包", key: "g", x: 948, y: 512, w: 82, h: 82 },
-        { id: "attack", label: "攻擊", key: "u", attack: true, x: 1148, y: 470, w: 112, h: 112 },
-        { id: "skill1", label: "技1", key: "q", x: 1048, y: 498, w: 86, h: 86 },
-        { id: "skill2", label: "技2", key: "c", x: 1072, y: 372, w: 86, h: 86 },
-        { id: "skill3", label: "技3", key: "f", x: 1174, y: 360, w: 86, h: 86 }
+        { id: "item", label: "血包", key: "g", x: 948, y: 512 + BUTTON_DROP, w: 82, h: 82 },
+        { id: "attack", label: "攻擊", key: "u", attack: true, x: 1148, y: 470 + BUTTON_DROP, w: 112, h: 112 },
+        { id: "skill1", label: "技1", key: "q", x: 1048, y: 498 + BUTTON_DROP, w: 86, h: 86 },
+        { id: "skill2", label: "技2", key: "c", x: 1072, y: 372 + BUTTON_DROP, w: 86, h: 86 },
+        { id: "skill3", label: "技3", key: "f", x: 1174, y: 360 + BUTTON_DROP, w: 86, h: 86 }
     ];
 
     const held = { up: false, down: false, left: false, right: false };
@@ -113,16 +116,16 @@
             "pointer-events:auto",
             "touch-action:none",
             "border-radius:50%",
-            "border:3px solid rgba(255,255,255,0.92)",
-            "color:#fff",
+            "border:3px solid rgba(255,255,255,0.34)",
+            "color:rgba(255,255,255,0.5)",
             "font-weight:700",
-            "text-shadow:0 2px 4px rgba(0,0,0,0.8)",
-            "box-shadow:0 6px 16px rgba(0,0,0,0.35)",
+            "text-shadow:0 1px 2px rgba(0,0,0,0.35)",
+            "box-shadow:none",
             "padding:0",
             "line-height:1.1",
             "display:none"
         ].join(";");
-        el.style.background = spec.attack ? "rgba(196,64,48,0.82)" : "rgba(20,24,32,0.55)";
+        el.style.background = spec.attack ? "rgba(196,64,48,0.28)" : "rgba(20,24,32,0.16)";
         el.style.fontSize = spec.attack ? "22px" : "18px";
         const name = document.createElement("div");
         name.dataset.mathLabel = spec.id;
@@ -365,6 +368,7 @@
         if (game.x >= box.w * 0.5) return;
         if (stickPointer !== null) return;
         event.preventDefault();
+        event.stopPropagation();
         stickPointer = touch.identifier;
         showStickAt(game.x, game.y, rect);
     }
@@ -502,6 +506,19 @@
         _updateScene.call(this);
         syncNativeSlots(controlsActive());
         consumeEdges();
+    };
+
+    // 搖桿還按著時，另一指點在五顆鍵外面會讓 touches.length >= 2。
+    // RPG Maker 把這看成取消，而這個專案的右鍵選單是開著的，所以系統選單會被打開。
+    // 觸控畫面上，這種取消不再叫出選單。鍵盤的選單鍵、以及右上角選單鈕的 virtualClick，仍然有效。
+    const _isMenuCalled = Scene_Map.prototype.isMenuCalled;
+    Scene_Map.prototype.isMenuCalled = function() {
+        if (touchHudWanted() && typeof TouchInput !== "undefined" &&
+            TouchInput.isCancelled && TouchInput.isCancelled()) {
+            const menuKey = typeof Input !== "undefined" && Input.isTriggered && Input.isTriggered("menu");
+            if (!menuKey) return false;
+        }
+        return _isMenuCalled.call(this);
     };
 
     const _mapUpdate = Scene_Map.prototype.update;
