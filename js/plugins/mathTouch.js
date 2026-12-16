@@ -9,6 +9,8 @@
  * 五顆比以前更靠下，圓框和文字都比較透，地圖可以透出來。
  * 按下的當下就施放。按住普通攻擊時，U 會一直按著，和按住鍵盤 U 一樣連續揮劍。
  * 搖桿加上另一指點在五顆鍵以外，不再打開系統選單。鍵盤和滑鼠玩法維持原樣。
+ * 手指在畫布、搖桿或右邊空白處拖動時，網頁不會跟著滑、回彈或放大。
+ * 文字輸入和可以捲的題目區塊仍交給瀏覽器，鍵盤可以打字。
  */
 (() => {
     "use strict";
@@ -349,7 +351,76 @@
         lastPointerIsTouch = false;
     }
 
+    function isTextEntry(node) {
+        if (!node || node.nodeType !== 1) return false;
+        if (node.isContentEditable) return true;
+        const tag = node.tagName;
+        if (tag === "TEXTAREA" || tag === "SELECT") return true;
+        if (tag === "INPUT") {
+            const type = String(node.type || "text").toLowerCase();
+            if (type === "button" || type === "submit" || type === "reset" ||
+                type === "checkbox" || type === "radio" || type === "range" ||
+                type === "file" || type === "image" || type === "color") {
+                return false;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    // 文字框、錯誤訊息，以及遊戲畫面以外「自己可以捲」的區塊，仍交給瀏覽器。
+    // 畫布、搖桿和五顆鍵不在這裡面，拖它們不會帶動整頁。
+    function allowsBrowserGesture(event) {
+        let el = event && event.target;
+        if (!el) return false;
+        if (el.nodeType !== 1) el = el.parentElement;
+        while (el && el !== document.body && el !== document.documentElement) {
+            if (el.id === "errorPrinter" || isTextEntry(el)) return true;
+            if (el.id === "gameCanvas") return false;
+            let style = null;
+            try {
+                style = window.getComputedStyle(el);
+            } catch (e) {
+                style = null;
+            }
+            if (style) {
+                const oy = style.overflowY;
+                const ox = style.overflowX;
+                const scrollsY = (oy === "auto" || oy === "scroll" || oy === "overlay") &&
+                    el.scrollHeight > el.clientHeight + 2;
+                const scrollsX = (ox === "auto" || ox === "scroll" || ox === "overlay") &&
+                    el.scrollWidth > el.clientWidth + 2;
+                if (scrollsY || scrollsX) return true;
+            }
+            el = el.parentElement;
+        }
+        return false;
+    }
+
+    function blockPageGesture(event) {
+        if (!event || allowsBrowserGesture(event)) return;
+        if (event.cancelable) event.preventDefault();
+    }
+
+    function syncTextEntryLock(event) {
+        let node = document.activeElement;
+        if (event && event.type === "focusout") node = event.relatedTarget;
+        if (event && event.type === "focusin") node = event.target || node;
+        const typing = isTextEntry(node);
+        document.documentElement.classList.toggle("math-text-entry", typing);
+        if (document.body) document.body.classList.toggle("math-text-entry", typing);
+    }
+
+    function listen(target, type, fn, capture, passive) {
+        try {
+            target.addEventListener(type, fn, { capture: !!capture, passive: !!passive });
+        } catch (e) {
+            target.addEventListener(type, fn, !!capture);
+        }
+    }
+
     function beginTouch(touch, event) {
+        if (allowsBrowserGesture(event)) return;
         if (!controlsActive()) return;
         markTouch();
         const game = clientToGame(touch.clientX, touch.clientY);
@@ -365,6 +436,7 @@
             return;
         }
         const box = boxSize();
+        // 右半邊空白和右上角選單鈕只擋網頁捲動，不攔截事件。選單鈕的 virtualClick 仍收得到。
         if (game.x >= box.w * 0.5) return;
         if (stickPointer !== null) return;
         event.preventDefault();
@@ -374,6 +446,7 @@
     }
 
     function onTouchStart(event) {
+        blockPageGesture(event);
         if (touchHudWanted()) markTouch();
         if (!event.changedTouches) return;
         for (let i = 0; i < event.changedTouches.length; i++) {
@@ -382,11 +455,12 @@
     }
 
     function onTouchMove(event) {
+        blockPageGesture(event);
         if (stickPointer === null || !event.touches) return;
         for (let i = 0; i < event.touches.length; i++) {
             const touch = event.touches[i];
             if (touch.identifier === stickPointer) {
-                event.preventDefault();
+                if (event.cancelable) event.preventDefault();
                 moveStick(touch.clientX, touch.clientY);
             }
         }
@@ -408,6 +482,7 @@
 
     function onPointerDown(event) {
         if (!event || event.pointerType === "touch") return;
+        if (allowsBrowserGesture(event)) return;
         markMouse();
         if (!controlsActive() || event.button !== 0) return;
         const game = clientToGame(event.clientX, event.clientY);
@@ -430,10 +505,17 @@
         if (controlsActive()) layout();
     }
 
-    window.addEventListener("touchstart", onTouchStart, true);
-    window.addEventListener("touchmove", onTouchMove, true);
-    window.addEventListener("touchend", onTouchEnd, true);
-    window.addEventListener("touchcancel", onTouchEnd, true);
+    // passive 必須是 false，否則瀏覽器會忽略 preventDefault，整頁仍跟著手指走。
+    listen(window, "touchstart", onTouchStart, true, false);
+    listen(window, "touchmove", onTouchMove, true, false);
+    listen(window, "touchend", onTouchEnd, true, true);
+    listen(window, "touchcancel", onTouchEnd, true, true);
+    listen(document, "touchstart", blockPageGesture, true, false);
+    listen(document, "touchmove", blockPageGesture, true, false);
+    listen(document, "gesturestart", blockPageGesture, true, false);
+    listen(document, "gesturechange", blockPageGesture, true, false);
+    listen(window, "focusin", syncTextEntryLock, true, true);
+    listen(window, "focusout", syncTextEntryLock, true, true);
     window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("pointerup", onPointerUp, true);
     window.addEventListener("pointercancel", onPointerUp, true);
