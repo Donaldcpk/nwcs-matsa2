@@ -300,7 +300,7 @@ var $plugins =
   {
     "name": "mathTextQuiz",
     "status": true,
-    "description": "沒有 AIQ 題圖時改出文字題。中一開場是同類項",
+    "description": "沒有 AIQ 題圖時改出文字題。中一開場跟工作紙甲部",
     "parameters": {}
   },
   {

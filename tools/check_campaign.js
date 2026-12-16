@@ -85,7 +85,8 @@ const bank = ctx.window.MZQ_TEXT_BANK;
 const chapters = ["1A01", "1A02", "1A03", "1A05", "1A04"];
 chapters.forEach(function(ch) {
     const rows = bank[ch] || [];
-    check(ch + " 有 8 題", rows.length === 8, String(rows.length));
+    const need = ch === "1A01" ? 16 : 8;
+    check(ch + " 有 " + need + " 題", rows.length === need, String(rows.length));
     rows.forEach(function(item) {
         const norm = function(s) { return String(s).replace(/\u2212/g, "-"); };
         const shown = item.choices[item.answer];
@@ -99,9 +100,10 @@ chapters.forEach(function(ch) {
 });
 const openingQs = (bank["1A01"] || []).map(function(item) { return item.q; });
 const algebraQs = (bank["1A03"] || []).map(function(item) { return item.q; });
-check("試煉坡中一第一題不是 12+8×2", openingQs[0] && openingQs[0].indexOf("12 + 8") < 0 && /[a-z]/i.test(openingQs[0]), openingQs[0]);
-check("試煉坡中一八題都含字母", openingQs.length === 8 && openingQs.every(function(q) { return /[a-z]/i.test(q); }));
-check("試煉坡和門廳不是同一套題", openingQs.every(function(q) { return algebraQs.indexOf(q) < 0; }));
+check("試煉坡第一題是工作紙 3a + 2a", openingQs[0] && openingQs[0].indexOf("3a + 2a") === 0, openingQs[0]);
+check("試煉坡甲部十六題都含字母", openingQs.length === 16 && openingQs.every(function(q) { return /[a-z]/i.test(q); }));
+check("試煉坡第 9 題是解 2x = 10", openingQs[8] && openingQs[8].indexOf("解 2x = 10") === 0, openingQs[8]);
+check("試煉坡有 8 題解方程", openingQs.filter(function(q) { return q.indexOf("解 ") === 0; }).length === 8);
 check("門廳仍有同類項 3a + 2a", algebraQs.some(function(q) { return q.indexOf("3a + 2a") >= 0; }));
 check("塔頂仍有解方程", (bank["1A04"] || []).some(function(item) { return item.q.indexOf("解 2x = 10") >= 0; }));
 
