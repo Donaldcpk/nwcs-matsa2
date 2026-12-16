@@ -118,7 +118,7 @@
 
     function mzqCurriculum() {
         return [
-            { no: 1, grade: 1, chapter: "1A01", name: "基礎計算", strands: "A" },
+            { no: 1, grade: 1, chapter: "1A01", name: "同類項", strands: "A" },
             { no: 2, grade: 1, chapter: "1A02", name: "有向數", strands: "A" },
             { no: 3, grade: 1, chapter: "1A03", name: "基礎代數（一）", strands: "A" },
             { no: 4, grade: 1, chapter: "1A04", name: "基礎代數（二）", strands: "A" },

@@ -1,23 +1,25 @@
 /*:
  * @target MZ
- * @plugindesc 沒有 AIQ 題圖時使用的文字數學題（中一，由易到難）。
+ * @plugindesc 沒有 AIQ 題圖時使用的文字數學題。中一開場是同類項。
  * @author MATH ARPG
  *
  * @help
  * 題庫鍵是課題代碼（1A01、1A02、1A03、1A05、1A04）。
+ * 沒選年級時，試煉坡用 1A01。這裡是同類項的加減和乘法，不是小學四則。
+ * 1A03 仍是基礎代數（代入、展開、同類項），1A04 仍是解方程。兩套題目不相同。
  * MZQuizzer 在 img/pictures 找不到題圖時會改出這裡的題。
  * answer 是 choices 的索引，從 0 起算。expect 是正確選項的文字，給檢查腳本核對。
  */
 var MZQ_TEXT_BANK = {
     "1A01": [
-        { q: "12 + 8 × 2 = ?", choices: ["40", "28", "32", "22"], answer: 1, solve: "12+8*2", expect: "28" },
-        { q: "100 − 36 = ?", choices: ["74", "64", "66", "76"], answer: 1, solve: "100-36", expect: "64" },
-        { q: "7 × 8 = ?", choices: ["54", "56", "64", "48"], answer: 1, solve: "7*8", expect: "56" },
-        { q: "48 ÷ 6 = ?", choices: ["6", "7", "8", "9"], answer: 2, solve: "48/6", expect: "8" },
-        { q: "2 + 3 × 4 − 5 = ?", choices: ["9", "15", "5", "19"], answer: 0, solve: "2+3*4-5", expect: "9" },
-        { q: "18 的一半是？", choices: ["6", "8", "9", "12"], answer: 2, solve: "18/2", expect: "9" },
-        { q: "5 的平方是？", choices: ["10", "20", "25", "15"], answer: 2, solve: "5*5", expect: "25" },
-        { q: "3/4 + 1/4 = ?", choices: ["1", "1/2", "4/8", "2"], answer: 0, solve: "1", expect: "1" }
+        { q: "4b + 3b = ?", choices: ["7b", "12b", "7b²", "b^7"], answer: 0, work: "4b 和 3b 是同類項，係數相加 4+3=7", expect: "7b" },
+        { q: "8m − 3m = ?", choices: ["5m", "11m", "5", "m^5"], answer: 0, work: "同類項相減，係數 8−3=5", expect: "5m" },
+        { q: "2 × 6k = ?", choices: ["8k", "12k", "12", "6k²"], answer: 1, work: "數字乘係數，2×6=12，字母還是 k", expect: "12k" },
+        { q: "6y + y = ?", choices: ["6y", "7y", "6y²", "y^6"], answer: 1, work: "單獨一個 y 等於 1y，6+1=7", expect: "7y" },
+        { q: "9n − 4n − n = ?", choices: ["4n", "5n", "12n", "13n"], answer: 0, work: "9−4−1=4，所以是 4n", expect: "4n" },
+        { q: "3 × 4p = ?", choices: ["7p", "12p", "12", "4p³"], answer: 1, work: "3×4=12，字母不變", expect: "12p" },
+        { q: "7x + 2x − 4x = ?", choices: ["5x", "9x", "13x", "5"], answer: 0, work: "7+2−4=5", expect: "5x" },
+        { q: "5a − a = ?", choices: ["5", "4a", "4", "5a²"], answer: 1, work: "a 是 1a，5−1=4", expect: "4a" }
     ],
     "1A02": [
         { q: "(−3) + (−5) = ?", choices: ["−8", "8", "−2", "2"], answer: 0, solve: "-3+(-5)", expect: "-8" },

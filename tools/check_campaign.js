@@ -97,6 +97,13 @@ chapters.forEach(function(ch) {
         }
     });
 });
+const openingQs = (bank["1A01"] || []).map(function(item) { return item.q; });
+const algebraQs = (bank["1A03"] || []).map(function(item) { return item.q; });
+check("試煉坡中一第一題不是 12+8×2", openingQs[0] && openingQs[0].indexOf("12 + 8") < 0 && /[a-z]/i.test(openingQs[0]), openingQs[0]);
+check("試煉坡中一八題都含字母", openingQs.length === 8 && openingQs.every(function(q) { return /[a-z]/i.test(q); }));
+check("試煉坡和門廳不是同一套題", openingQs.every(function(q) { return algebraQs.indexOf(q) < 0; }));
+check("門廳仍有同類項 3a + 2a", algebraQs.some(function(q) { return q.indexOf("3a + 2a") >= 0; }));
+check("塔頂仍有解方程", (bank["1A04"] || []).some(function(item) { return item.q.indexOf("解 2x = 10") >= 0; }));
 
 const playable = [1, 4, 5, 6, 7];
 check("地圖清單有五張主線", playable.every(function(id) { return infos[id] && infos[id].name; }));
@@ -305,6 +312,12 @@ check("中三試煉坡改出 3A01", quizVars[980] === 3001, String(quizVars[980]
 quizVars[79] = 0;
 doorCtx.window.MATH_prepareMapQuiz();
 check("沒選年級時仍用中一", quizVars[980] === 1001, String(quizVars[980]));
+quizVars[79] = 2;
+doorCtx.window.MATH_prepareMapQuiz();
+check("選中二時試煉坡改出 2A01", quizVars[980] === 2001, String(quizVars[980]));
+quizVars[79] = 0;
+doorCtx.window.MATH_preparePracticeQuiz(1);
+check("學堂練習沿用試煉坡課題", quizVars[980] === 1001, String(quizVars[980]));
 function fake(id, note, pageList) {
     return {
         _eventId: id,
