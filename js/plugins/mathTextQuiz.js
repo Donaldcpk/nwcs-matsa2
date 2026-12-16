@@ -1,23 +1,35 @@
 /*:
  * @target MZ
- * @plugindesc 沒有 AIQ 題圖時使用的文字數學題（中一，由易到難）。
+ * @plugindesc 沒有 AIQ 題圖時使用的文字數學題。中一開場跟工作紙甲部。
  * @author MATH ARPG
  *
  * @help
  * 題庫鍵是課題代碼（1A01、1A02、1A03、1A05、1A04）。
+ * 沒選年級時，試煉坡和學堂練習都用 1A01。
+ * 這 16 題是「同類項與解方程」工作紙甲部第 1 至 16 題，依工作紙次序。
+ * 第 1 題是 3a + 2a。第 1 至 8 題是同類項，第 9 至 16 題是解方程。
+ * 填充和短答仍留在工作紙。這裡只出四個選項。
  * MZQuizzer 在 img/pictures 找不到題圖時會改出這裡的題。
  * answer 是 choices 的索引，從 0 起算。expect 是正確選項的文字，給檢查腳本核對。
  */
 var MZQ_TEXT_BANK = {
     "1A01": [
-        { q: "12 + 8 × 2 = ?", choices: ["40", "28", "32", "22"], answer: 1, solve: "12+8*2", expect: "28" },
-        { q: "100 − 36 = ?", choices: ["74", "64", "66", "76"], answer: 1, solve: "100-36", expect: "64" },
-        { q: "7 × 8 = ?", choices: ["54", "56", "64", "48"], answer: 1, solve: "7*8", expect: "56" },
-        { q: "48 ÷ 6 = ?", choices: ["6", "7", "8", "9"], answer: 2, solve: "48/6", expect: "8" },
-        { q: "2 + 3 × 4 − 5 = ?", choices: ["9", "15", "5", "19"], answer: 0, solve: "2+3*4-5", expect: "9" },
-        { q: "18 的一半是？", choices: ["6", "8", "9", "12"], answer: 2, solve: "18/2", expect: "9" },
-        { q: "5 的平方是？", choices: ["10", "20", "25", "15"], answer: 2, solve: "5*5", expect: "25" },
-        { q: "3/4 + 1/4 = ?", choices: ["1", "1/2", "4/8", "2"], answer: 0, solve: "1", expect: "1" }
+        { q: "3a + 2a = ?", choices: ["5a²", "5a", "6a", "a^5"], answer: 1, work: "同類項相加只加係數，字母不變，不會變成 a²", expect: "5a" },
+        { q: "4 · 2a = ?", choices: ["6a", "8a", "8", "4a²"], answer: 1, work: "4 乘 2a，係數 4×2=8，字母仍是 a", expect: "8a" },
+        { q: "5x − 2x + x = ?", choices: ["8x", "4x", "3x", "2x"], answer: 1, work: "x 是 1x，5−2+1=4", expect: "4x" },
+        { q: "7a − 3a + 2a = ?", choices: ["12a", "6a", "4a", "2a"], answer: 1, work: "7−3+2=6", expect: "6a" },
+        { q: "(2x + 1) + (x − 4) = ?", choices: ["3x + 5", "3x − 5", "3x − 3", "2x − 3"], answer: 2, work: "2x+x=3x，1−4=−3", expect: "3x − 3" },
+        { q: "2(3a − 1) + 4a = ?", choices: ["10a − 1", "10a − 2", "9a − 2", "6a − 2"], answer: 1, work: "2 要乘括號裡每一項，得到 6a−2，再加 4a", expect: "10a − 2" },
+        { q: "3x + 2y − x + 5y = ?", choices: ["4x + 7y", "2x + 3y", "2x + 7y", "2x + 7"], answer: 2, work: "x：3−1=2；y：2+5=7", expect: "2x + 7y" },
+        { q: "6b − 2 · 4b = ?", choices: ["2b", "−2b", "8b", "−8b"], answer: 1, work: "先算 2×4b=8b，6b−8b=−2b", expect: "−2b" },
+        { q: "解 2x = 10，x = ?", choices: ["2", "5", "8", "20"], answer: 1, solve: "10/2", work: "兩邊除以 2", expect: "5" },
+        { q: "解 x + 7 = 3，x = ?", choices: ["10", "4", "−4", "−10"], answer: 2, solve: "3-7", work: "兩邊減 7", expect: "−4" },
+        { q: "解 3x − 2 = 7，x = ?", choices: ["3", "5", "9", "1"], answer: 0, solve: "(7+2)/3", work: "兩邊加 2，再除以 3", expect: "3" },
+        { q: "解 2(x − 1) = 8，x = ?", choices: ["5", "9/2", "4", "3"], answer: 0, solve: "8/2+1", work: "括號內兩項都乘 2，得到 2x−2=8", expect: "5" },
+        { q: "解 4x − x = 9，x = ?", choices: ["9", "3", "4", "9/4"], answer: 1, solve: "9/3", work: "4x−x=3x，x=9÷3", expect: "3" },
+        { q: "解 5x + 5 = 0，x = ?", choices: ["0", "1", "−1", "5"], answer: 2, solve: "-5/5", work: "5x=−5，x=−1", expect: "−1" },
+        { q: "解 x/2 = 6，x = ?", choices: ["3", "8", "12", "6"], answer: 2, solve: "6*2", work: "兩邊乘 2", expect: "12" },
+        { q: "解 3(x + 2) = 2x + 9，x = ?", choices: ["7", "15", "3", "1"], answer: 2, solve: "(9-6)/(3-2)", work: "展開得 3x+6=2x+9，x=3", expect: "3" }
     ],
     "1A02": [
         { q: "(−3) + (−5) = ?", choices: ["−8", "8", "−2", "2"], answer: 0, solve: "-3+(-5)", expect: "-8" },

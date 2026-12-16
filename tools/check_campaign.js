@@ -85,7 +85,8 @@ const bank = ctx.window.MZQ_TEXT_BANK;
 const chapters = ["1A01", "1A02", "1A03", "1A05", "1A04"];
 chapters.forEach(function(ch) {
     const rows = bank[ch] || [];
-    check(ch + " 有 8 題", rows.length === 8, String(rows.length));
+    const need = ch === "1A01" ? 16 : 8;
+    check(ch + " 有 " + need + " 題", rows.length === need, String(rows.length));
     rows.forEach(function(item) {
         const norm = function(s) { return String(s).replace(/\u2212/g, "-"); };
         const shown = item.choices[item.answer];
@@ -97,6 +98,14 @@ chapters.forEach(function(ch) {
         }
     });
 });
+const openingQs = (bank["1A01"] || []).map(function(item) { return item.q; });
+const algebraQs = (bank["1A03"] || []).map(function(item) { return item.q; });
+check("試煉坡第一題是工作紙 3a + 2a", openingQs[0] && openingQs[0].indexOf("3a + 2a") === 0, openingQs[0]);
+check("試煉坡甲部十六題都含字母", openingQs.length === 16 && openingQs.every(function(q) { return /[a-z]/i.test(q); }));
+check("試煉坡第 9 題是解 2x = 10", openingQs[8] && openingQs[8].indexOf("解 2x = 10") === 0, openingQs[8]);
+check("試煉坡有 8 題解方程", openingQs.filter(function(q) { return q.indexOf("解 ") === 0; }).length === 8);
+check("門廳仍有同類項 3a + 2a", algebraQs.some(function(q) { return q.indexOf("3a + 2a") >= 0; }));
+check("塔頂仍有解方程", (bank["1A04"] || []).some(function(item) { return item.q.indexOf("解 2x = 10") >= 0; }));
 
 const playable = [1, 4, 5, 6, 7];
 check("地圖清單有五張主線", playable.every(function(id) { return infos[id] && infos[id].name; }));
@@ -305,6 +314,12 @@ check("中三試煉坡改出 3A01", quizVars[980] === 3001, String(quizVars[980]
 quizVars[79] = 0;
 doorCtx.window.MATH_prepareMapQuiz();
 check("沒選年級時仍用中一", quizVars[980] === 1001, String(quizVars[980]));
+quizVars[79] = 2;
+doorCtx.window.MATH_prepareMapQuiz();
+check("選中二時試煉坡改出 2A01", quizVars[980] === 2001, String(quizVars[980]));
+quizVars[79] = 0;
+doorCtx.window.MATH_preparePracticeQuiz(1);
+check("學堂練習沿用試煉坡課題", quizVars[980] === 1001, String(quizVars[980]));
 function fake(id, note, pageList) {
     return {
         _eventId: id,
