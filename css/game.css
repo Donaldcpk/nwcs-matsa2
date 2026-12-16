@@ -1,8 +1,43 @@
+html,
+body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
 body {
     -moz-user-select: none;
     -webkit-user-select: none;
     -ms-user-select: none;
     user-select: none;
+}
+
+/* 文字題或輸入框要打字時，mathTouch 會加上這個 class，頁面才可以捲動。 */
+html.math-text-entry,
+body.math-text-entry {
+    position: static;
+    overflow: auto;
+    height: auto;
+    min-height: 100%;
+}
+
+#gameCanvas {
+    touch-action: none;
+    overscroll-behavior: none;
+}
+
+input,
+textarea,
+select,
+[contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+    touch-action: manipulation;
 }
 #errorPrinter {
     position: absolute;
